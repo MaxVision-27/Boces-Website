@@ -1098,15 +1098,6 @@ async function markPickedUp(apptId) {
     renderTicketWorkspace();
 }
 
-// Where the device is kept, so anyone can find it.
-async function saveShelf(apptId, btn) {
-    const shelf = document.getElementById(`shelf-${apptId}`).value.trim() || null;
-    if (!await saveTicket(apptId, { shelf }, 'where it\'s kept')) return;
-    appointments.find(a => a.id === apptId).shelf = shelf;
-    btn.textContent = 'Saved';
-    setTimeout(() => renderTicketWorkspace(), 1200);
-}
-
 // Soft-delete: the row (and its tracking code) stays in the database
 // with deleted_at set, just hidden from the active pool, so a mistaken
 // click can be undone from the "Deleted" filter instead of losing the
@@ -1764,7 +1755,6 @@ const GREETING_LINES = {
         'Ready to fix something?',
         'What are we repairing today?',
         'Pick up where you left off.',
-        'Stuck on a repair? Someone may have posted the fix in the Forum.',
         'Log your sessions as you go and your Service Log fills itself in.'
     ],
     admin: [
@@ -1893,9 +1883,9 @@ function renderTicketWorkspace() {
                <span class="ws-actions">${complete}<button class="btn btn-warn" onclick="sendBack(${appt.id})">↩ Send Back</button></span>`
             : '<span>Waiting for the admin to check it off. If they send it back, their note will show here.</span>',
         completed: isAdmin
-            ? `<span>Ready for pickup${appt.shelf ? ` (kept at <strong>${escapeHtml(appt.shelf)}</strong>)` : ''}. When the customer takes it home, press Picked Up.</span>
+            ? `<span>Ready for pickup. When the customer takes it home, press Picked Up.</span>
                <button class="btn btn-approve" onclick="markPickedUp(${appt.id})">Picked Up</button>`
-            : `<span>Ready for pickup${appt.shelf ? ` (kept at <strong>${escapeHtml(appt.shelf)}</strong>)` : ''}. The admin marks it Picked Up when the customer takes it home.</span>`,
+            : `<span>Ready for pickup. The admin marks it Picked Up when the customer takes it home.</span>`,
         picked_up: '<span>The customer picked it up. You can still print its paperwork below.</span>'
     }[appt.status] || '';
 
@@ -1933,7 +1923,6 @@ function renderTicketWorkspace() {
         <dl class="ws-facts">
             <div><dt>Problem</dt><dd>${escapeHtml(appt.issue)}</dd></div>
             <div><dt>Team</dt><dd>${escapeHtml(team.join(', ') || 'Nobody yet')}</dd></div>
-            ${appt.shelf ? `<div><dt>Kept at</dt><dd>${escapeHtml(appt.shelf)}</dd></div>` : ''}
         </dl>
         ${nextStep ? `<div class="ws-next">${nextStep}</div>` : ''}
 
@@ -1975,13 +1964,7 @@ function renderTicketWorkspace() {
             <button class="btn btn-outline" onclick="saveTicketParts(${appt.id}, this)">Save Parts</button>`,
             { count: appt.parts_used ? escapeHtml(appt.parts_used) : 'None yet' })}
 
-        ${appt.status !== 'picked_up' ? section('Where it\'s kept', `
-            <p class="ws-hint">Write the shelf or bin the device is on, so anyone can find it, even when you're not here.</p>
-            <label>Shelf or bin <input type="text" id="shelf-${appt.id}" maxlength="40" value="${escapeHtml(appt.shelf || '')}" placeholder="Example: Shelf B, bin 3"></label>
-            <button class="btn btn-outline" onclick="saveShelf(${appt.id}, this)">Save</button>`,
-            { count: appt.shelf ? escapeHtml(appt.shelf) : 'Not set', open: isAdmin && appt.status === 'completed' && !appt.shelf }) : ''}
 
-        ${section('Invoice', invoiceEditorHtml(appt), { count: invoiceOf(appt).tasks.length + invoiceOf(appt).parts.length ? `$${money(invoiceTotals(invoiceLines(appt)).total)}` : 'Nothing yet' })}
 
         ${section('Paperwork', `
             <p class="ws-hint">Open a form to check what's on it, then print it.</p>
@@ -2182,157 +2165,6 @@ function renderMyHours() {
 }
 
 // ============================================================
-// INVOICE (Prism Bench) — replaces the WBL Hours sheets. Each task has
-// set hours (how long the job takes, not the time logged) and a price.
-// Work for a student or staff member counts as work-based learning
-// hours; a school job for an administrator doesn't. Saved per ticket in
-// repair_requests.invoice (028).
-// ============================================================
-const SALES_TAX = 0.08625; // Westbury, Nassau County
-// [id, task, hours, price] — ponytail: fixed list; edit here to change a task
-const INVOICE_TASKS = {
-    'Phone': [
-        ['phone-screen', 'Screen replacement', 1, 100],
-        ['phone-battery', 'Battery replacement', 1, 80],
-        ['phone-port', 'Charging port replacement', 1.5, 90],
-        ['phone-back', 'Back glass replacement', 2, 120],
-        ['phone-camera', 'Camera replacement', 1, 80],
-        ['phone-software', 'Software reset and update', 0.5, 40]
-    ],
-    'Tablet': [
-        ['tablet-screen', 'Screen replacement', 1.5, 120],
-        ['tablet-battery', 'Battery replacement', 1.5, 100],
-        ['tablet-port', 'Charging port replacement', 1.5, 90],
-        ['tablet-software', 'Software reset and update', 0.5, 40]
-    ],
-    'Laptop': [
-        ['laptop-screen', 'Screen replacement', 1.5, 120],
-        ['laptop-battery', 'Battery replacement', 1, 80],
-        ['laptop-keyboard', 'Keyboard replacement', 1.5, 100],
-        ['laptop-ram', 'RAM upgrade', 0.5, 40],
-        ['laptop-ssd', 'SSD upgrade with a fresh OS', 1.5, 100],
-        ['laptop-fan', 'Cooling fan cleaning or replacement', 1, 70],
-        ['laptop-virus', 'Virus and malware removal', 1.5, 90],
-        ['laptop-reimage', 'Re-image (reinstall the OS)', 1, 100],
-        ['laptop-data', 'Data backup and transfer', 1, 60]
-    ],
-    'Desktop': [
-        ['desktop-ram', 'RAM upgrade', 0.5, 40],
-        ['desktop-ssd', 'SSD upgrade with a fresh OS', 1.5, 100],
-        ['desktop-psu', 'Power supply replacement', 1, 80],
-        ['desktop-fan', 'Cooling fan cleaning or replacement', 1, 70],
-        ['desktop-cmos', 'CMOS battery replacement', 0.5, 30],
-        ['desktop-virus', 'Virus and malware removal', 1.5, 90],
-        ['desktop-reimage', 'Re-image (reinstall the OS)', 1, 100]
-    ],
-    'Any device': [
-        ['any-diagnosis', 'Diagnosis', 0.5, 30],
-        ['any-software', 'Software install and setup', 0.5, 40]
-    ]
-};
-const invoiceTask = id => Object.values(INVOICE_TASKS).flat().find(t => t[0] === id);
-const INVOICE_JOBS = { Smartphone: 'Cell phone specialist', Tablet: 'Tablet specialist', Laptop: 'Laptop specialist', Desktop: 'Desktop specialist' };
-const money = n => n.toFixed(2);
-const hoursLabel = h => h ? `${h} Hour${h === 1 ? '' : 's'}` : '';
-
-function invoiceOf(appt) {
-    return { customer: 'student', tasks: [], parts: [], ...appt.invoice };
-}
-
-function invoiceLines(appt) {
-    const invoice = invoiceOf(appt);
-    const device = appt.make_model || appt.device;
-    const wbl = invoice.customer === 'school' ? 'No work-based learning hours' : 'Work-based learning hours';
-    return [
-        ...invoice.tasks.map(({ id, qty }) => {
-            const [, task, hours, price] = invoiceTask(id) || [id, id, 0, 0];
-            return { qty, description: `${task} on ${device} (${wbl})`, hours: hours * qty, total: price * qty };
-        }),
-        ...invoice.parts.map(p => ({ qty: 1, description: `Part: ${p.name}${p.store ? ` (bought at ${p.store})` : ''}`, hours: 0, total: p.price }))
-    ];
-}
-
-function invoiceTotals(lines) {
-    const subtotal = lines.reduce((sum, l) => sum + l.total, 0);
-    const tax = Math.round(subtotal * SALES_TAX * 100) / 100;
-    return { subtotal, tax, total: subtotal + tax };
-}
-
-async function saveInvoice(apptId, change) {
-    const appt = appointments.find(a => a.id === apptId);
-    const invoice = { ...invoiceOf(appt), ...change };
-    if (!await saveTicket(apptId, { invoice }, 'the invoice')) return;
-    appt.invoice = invoice;
-    renderTicketWorkspace();
-}
-
-function addInvoiceTask(apptId) {
-    const id = document.getElementById(`invTask-${apptId}`).value;
-    if (!id) return;
-    const tasks = invoiceOf(appointments.find(a => a.id === apptId)).tasks.map(t => ({ ...t }));
-    const line = tasks.find(t => t.id === id);
-    if (line) line.qty++; else tasks.push({ id, qty: 1 });
-    saveInvoice(apptId, { tasks });
-}
-
-function addInvoicePart(apptId) {
-    const field = name => document.getElementById(`inv${name}-${apptId}`).value.trim();
-    const price = Number(field('Price'));
-    if (!field('Part') || field('Price') === '' || !(price >= 0)) { alert('Enter the part and what it cost.'); return; }
-    const parts = invoiceOf(appointments.find(a => a.id === apptId)).parts;
-    saveInvoice(apptId, { parts: [...parts, { name: field('Part'), store: field('Store'), price }] });
-}
-
-function removeInvoiceLine(apptId, kind, index) {
-    const lines = invoiceOf(appointments.find(a => a.id === apptId))[kind];
-    saveInvoice(apptId, { [kind]: lines.filter((_, i) => i !== index) });
-}
-
-function invoiceEditorHtml(appt) {
-    const invoice = invoiceOf(appt);
-    const lines = invoiceLines(appt);
-    const totals = invoiceTotals(lines);
-    const options = Object.entries(INVOICE_TASKS).map(([group, tasks]) => `<optgroup label="${group}">${tasks.map(([id, task, hours, price]) =>
-        `<option value="${id}">${task} · ${hoursLabel(hours)} · $${price}</option>`).join('')}</optgroup>`).join('');
-    // Tasks come first in invoiceLines, then parts, so line i maps back to its list.
-    const remove = i => i < invoice.tasks.length ? `'tasks', ${i}` : `'parts', ${i - invoice.tasks.length}`;
-    return `
-        <p class="ws-hint">Add each task you did. <strong>A task's book hours set its price; your real time comes from your work sessions.</strong> Add any part the customer bought, then print the Invoice under Paperwork.</p>
-        <label>Customer
-            <select onchange="saveInvoice(${appt.id}, { customer: this.value })">
-                <option value="student" ${invoice.customer !== 'school' ? 'selected' : ''}>Student or staff: counts as work-based learning hours</option>
-                <option value="school" ${invoice.customer === 'school' ? 'selected' : ''}>School job for an administrator: no work-based learning hours</option>
-            </select>
-        </label>
-        <div class="ws-actions" style="align-items:flex-end;">
-            <label style="flex:1;">Task <select id="invTask-${appt.id}">${options}</select></label>
-            <button class="btn btn-outline" onclick="addInvoiceTask(${appt.id})">Add Task</button>
-        </div>
-        <div class="ws-fields">
-            <label>Part bought <input type="text" id="invPart-${appt.id}" placeholder="Example: iPhone 15 screen"></label>
-            <label>Where <input type="text" id="invStore-${appt.id}" placeholder="Example: Amazon"></label>
-            <label>Price ($) <input type="number" id="invPrice-${appt.id}" min="0" step="0.01" placeholder="50.00"></label>
-        </div>
-        <button class="btn btn-outline" onclick="addInvoicePart(${appt.id})">Add Part</button>
-        ${lines.length ? `
-        <table class="invoice-editor">
-            ${lines.map((l, i) => `<tr><td>Qty ${l.qty}</td><td>${escapeHtml(l.description)}</td><td>${hoursLabel(l.hours)}</td><td>$${money(l.total)}</td>
-                <td><button class="link-danger" onclick="removeInvoiceLine(${appt.id}, ${remove(i)})">Remove</button></td></tr>`).join('')}
-            <tr class="invoice-sum"><td></td><td>Subtotal · Sales tax (8.625%) · <strong>Total</strong></td><td></td>
-                <td colspan="2">$${money(totals.subtotal)} · $${money(totals.tax)} · <strong>$${money(totals.total)}</strong></td></tr>
-        </table>` : ''}`;
-}
-
-function previewInvoice(apptId) {
-    const appt = appointments.find(a => a.id === apptId);
-    const sheets = openPaperPreview(`Invoice · Ticket #${appt.id}`,
-        'Fills from the Invoice section on the ticket: each task\'s set hours and price, the parts bought, and 8.625% sales tax.',
-        PRINT_BUTTON);
-    sheets.innerHTML = invoiceHtml(appt);
-    fitPaperPreview();
-}
-
-// ============================================================
 // CUSTOMER SLIP — a half page the customer keeps: ticket number,
 // tracking code and a QR code that opens their tracker
 // (btrepairlabs.com/?code=…). Phones go away during school, so this
@@ -2367,57 +2199,8 @@ function customerSlipHtml(appt) {
     </div>`;
 }
 
-function invoiceHtml(appt) {
-    const invoice = invoiceOf(appt);
-    const lines = invoiceLines(appt);
-    const totals = invoiceTotals(lines);
-    const day = new Date(isDone(appt.status) && appt.completed_at ? appt.completed_at : Date.now());
-    const names = (appt.assigned_tech_ids || []).map(id => techs.find(t => t.id === id)?.name).filter(Boolean);
-    const to = [appt.name, appt.class_name, appt.teacher_name, appt.room_number && `Room ${appt.room_number}`, appt.contact_number].filter(Boolean);
-    const rows = lines.map(l => `<tr><td>${l.qty}</td><td>${escapeHtml(l.description)}</td><td>${hoursLabel(l.hours)}</td><td>${money(l.total)}</td></tr>`);
-    while (rows.length < 9) rows.push('<tr><td></td><td></td><td></td><td></td></tr>');
-
-    return `
-    <div class="print-sheet invoice">
-        <header class="inv-brand">
-            <img src="images/prism-bench-logo.png" alt="">
-            <div>
-                <h1>Prism Bench</h1>
-                <p>A <strong>pricing and hours system</strong> for every campus job.<br>Store-style prices. Real work-based learning hours.</p>
-            </div>
-        </header>
-        <h2 class="inv-title">INVOICE</h2>
-        <div class="inv-boxes">
-            <div class="inv-box">
-                <p><b>DATE:</b> <span>${day.toLocaleDateString([], { month: 'long', day: 'numeric', year: 'numeric' })}</span></p>
-                <p><b>TICKET #</b> <span>${appt.id}</span></p>
-                <p><b>CUSTOMER ID:</b> <span>${invoice.customer === 'school' ? 'Administrator' : 'Student or staff'}</span></p>
-            </div>
-            <div class="inv-box inv-to">
-                <b>TO:</b>
-                <div>${to.map(line => `<span>${escapeHtml(line)}</span>`).join('')}</div>
-            </div>
-        </div>
-        <table class="inv-terms">
-            <tr><th>SALESPERSON</th><th>JOB</th><th>PAYMENT TERMS</th><th>DUE DATE</th></tr>
-            <tr><td>${escapeHtml(names.join(' and '))}</td><td>${INVOICE_JOBS[appt.device] || 'Repair technician'}</td><td>Due on receipt</td><td>${day.toLocaleDateString()}</td></tr>
-        </table>
-        <table class="inv-lines">
-            <tr><th>QTY</th><th>DESCRIPTION</th><th>HOURS</th><th>LINE TOTAL</th></tr>
-            ${rows.join('')}
-        </table>
-        <table class="inv-totals">
-            <tr><th>SUBTOTAL</th><td>${money(totals.subtotal)}</td></tr>
-            <tr><th>SALES TAX</th><td>${money(totals.tax)}</td></tr>
-            <tr><th>TOTAL</th><td>${money(totals.total)}</td></tr>
-        </table>
-        <p class="inv-pay"><b>MAKE ALL CHECKS PAYABLE TO TECH123.LLC</b><br>Thank you for your business!</p>
-        <footer class="inv-footer">COMPUTER TECHNOLOGY C220 &nbsp;|&nbsp; WESTBURY, NEW YORK &nbsp;|&nbsp; PHONE: EXTENSION 5200 &nbsp;|&nbsp; EMAIL ADDRESS: ASK JUSTIN AND MAXIMO</footer>
-    </div>`;
-}
-
 // ============================================================
-// PRINTABLE FORMS — the paper Service Log and Prism Bench Invoice
+// PRINTABLE FORMS — the paper Service Log and Customer Slip
 // (printed from the page) and the Help Desk Ticket (the school's own
 // .docx file, filled in the browser).
 // Tickets and time logs are staff-only in the database (008), so these
@@ -2438,7 +2221,6 @@ function paperworkButtons(apptId) {
             <button class="btn btn-outline btn-sm" onclick="previewCustomerSlip(${apptId})">Customer Slip</button>
             <button class="btn btn-outline btn-sm" onclick="previewHelpDesk(${apptId})">Help Desk Ticket</button>
             <button class="btn btn-outline btn-sm" onclick="previewServiceLog(${apptId})">Service Log</button>
-            <button class="btn btn-outline btn-sm" onclick="previewInvoice(${apptId})">Invoice</button>
             <button class="btn btn-outline btn-sm" onclick="previewHoursSheets(${apptId}, 'creation')">Hours: Ticket Creation</button>
             <button class="btn btn-outline btn-sm" onclick="previewHoursSheets(${apptId}, 'repair')">Hours: Repair Work</button>
         </div>`;
@@ -2495,8 +2277,7 @@ async function renderDocxPages(blobs, container) {
 
 const PRINT_BUTTON = '<button class="btn btn-primary" onclick="printPaperPreview()">Print</button>';
 
-// The WBL Hours sheets (the school's .docx, filled in the browser), back
-// alongside the Invoice. Brought back from before PR #46.
+// The WBL Hours sheets (the school's .docx, filled in the browser).
 async function previewHoursSheets(apptId, kind) {
     const blobs = await buildHoursSheets(apptId, kind);
     if (!blobs) return;

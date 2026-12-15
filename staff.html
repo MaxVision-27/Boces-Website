@@ -2,14 +2,13 @@
 <html lang="en"><head><meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
 
     <meta http-equiv="Content-Security-Policy" content="script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://qfvzgmkfkxvvcmixcmzy.supabase.co; connect-src 'self' https://cdn.jsdelivr.net https://qfvzgmkfkxvvcmixcmzy.supabase.co https://qfvzgmkfkxvvcmixcmzy.functions.supabase.co;">
-    <link rel="stylesheet" href="css/styles.css?v=58">
+    <link rel="stylesheet" href="css/styles.css?v=59">
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js" integrity="sha384-+mbV2IY1Zk/X1p/nWllGySJSUN8uMs+gUAN10Or95UBH0fpj6GfKgPmgC5EXieXG" crossorigin="anonymous" defer></script>
     <script src="https://cdn.jsdelivr.net/npm/docx-preview@0.4.1/dist/docx-preview.min.js" integrity="sha384-DifWB1GSGsQgwTegPEbGdEMnGZpmfhUsx9A3WuHv+rfQVCFXMhawW/v4AZcP1FzL" crossorigin="anonymous" defer></script>
     <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js" integrity="sha384-8FWZA6BGMXhsfO+BLtrJK0We6gg5o1JyO8xQm6peWDEUs17ACA5ziE/NIAkl9z2k" crossorigin="anonymous" defer></script>
-    <script src="js/main.js?v=70" defer></script>
-    <script src="js/forum.js?v=5" defer></script>
-    <script src="js/guide.js?v=27" defer></script>
+    <script src="js/main.js?v=71" defer></script>
+    <script src="js/guide.js?v=28" defer></script>
 
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="robots" content="noindex">
@@ -50,7 +49,6 @@
         <header class="staff-head">
             <h1>Admin Panel</h1>
             <div class="staff-actions">
-                <button class="btn btn-outline" onclick="openForum()">Forum</button>
                 <button class="btn btn-outline" onclick="openModal('updateStatsModal'); populateStatsModal();">Update Stats</button>
                 <button class="btn btn-outline" onclick="setTvPassword()">TV Password</button>
                 <button class="btn btn-outline" onclick="openUpdateLog()">Updates<span class="update-dot" hidden></span></button>
@@ -70,7 +68,6 @@
             <h1>Tech Tools</h1>
             <div class="staff-actions">
                 <button class="btn btn-primary" onclick="openTechTicketModal()">+ New Ticket</button>
-                <button class="btn btn-outline" onclick="openForum()">Forum</button>
                 <button class="btn btn-outline" onclick="openUpdateLog()">Updates<span class="update-dot" hidden></span></button>
                 <button class="btn btn-outline" onclick="openWorkflowGuide()">Workflow Guide</button>
             </div>
@@ -183,34 +180,6 @@
         <p class="ws-hint" id="paperPreviewNote"></p>
         <div class="ws-actions" id="paperPreviewActions"></div>
         <div class="paper-sheets" id="paperPreviewSheets"></div>
-    </div>
-</div>
-
-<!-- Tech Forum (js/forum.js): the list view's search and filters stay put while typing -->
-<div class="modal" id="forumModal" role="dialog" aria-modal="true">
-    <div class="modal-content wide">
-        <button type="button" class="close-btn" aria-label="Close" onclick="closeModal('forumModal')">×</button>
-        <div id="forumListView">
-            <h2>Tech Forum</h2>
-            <p class="ws-hint">Fixes, videos, and part links from other students. Search here before you ask someone.</p>
-            <button class="btn btn-primary" id="forumNewBtn" style="margin-bottom: 1rem;" onclick="openForumForm()">+ New Post</button>
-            <div id="forumFilters">
-                <div class="pool-filters">
-                    <input type="search" id="forumSearch" placeholder="Search titles, devices, and fixes" oninput="renderForumList()" autocomplete="off">
-                    <select id="forumType" onchange="renderForumList()">
-                        <option value="">All device types</option>
-                        <option>Laptop</option>
-                        <option>Desktop</option>
-                        <option>Tablet</option>
-                        <option>Phone</option>
-                        <option>Other</option>
-                    </select>
-                </div>
-                <div class="ws-actions" id="forumTagFilters" style="margin-bottom: 1rem;"></div>
-            </div>
-            <div id="forumList"></div>
-        </div>
-        <div id="forumDetail" hidden></div>
     </div>
 </div>
 

@@ -1,5 +1,10 @@
 [
   {
+    "date": "2026-12-15",
+    "title": "A simpler ticket",
+    "text": "We took out three things nobody used: the Tech Forum, the Where it's kept shelf box, and the Invoice. The Help Desk Ticket, Customer Slip, Service Log, and Hours sheets are all still under Paperwork."
+  },
+  {
     "date": "2026-11-20",
     "title": "Print the Help Desk Ticket first",
     "text": "After New Ticket, the Ticket Created box stays until you print the Help Desk Ticket for the customer to sign. The Help Desk Ticket now prints on two pages."
