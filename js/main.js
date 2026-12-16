@@ -655,7 +655,7 @@ function generateTrackingCode() {
 }
 
 // The New Ticket form mirrors the school's Help Desk Ticket
-// (forms/help-desk-template.docx), which prints from these fields.
+// (forms/help-desk-1.png), which prints from these fields.
 const TICKET_FIELDS = {
     name: 'techApptName', contact_number: 'techApptContact', class_name: 'techApptClass', teacher_name: 'techApptTeacher', room_number: 'techApptRoom',
     device: 'techApptDevice', device_owner: 'techApptOwner', make_model: 'techApptModel', serial_tag: 'techApptSerial',
@@ -2530,13 +2530,13 @@ function customerSlipHtml(appt) {
 
 // ============================================================
 // PRINTABLE FORMS — the paper Service Log and Customer Slip
-// (printed from the page) and the Help Desk Ticket (the school's own
-// .docx file, filled in the browser).
+// (printed from the page) and the school's Help Desk Ticket and WBL
+// Hours sheets (pictures of the blank forms, see drawFormPages).
 // Tickets and time logs are staff-only in the database (008), so these
 // only fill in for a logged-in admin or tech. Each form opens in the
 // Paper Preview first: the Service Log as HTML (printed by copying it
-// into #printArea, the only thing shown when printing) and the Help
-// Desk Ticket as the real .docx, drawn by docx-preview.
+// into #printArea, the only thing shown when printing) and the school
+// forms as their pictures with the values on top.
 // ============================================================
 function escapeHtml(text) {
     const div = document.createElement('div');
@@ -2568,7 +2568,7 @@ function openPaperPreview(title, note, actionsHtml) {
 function fitPaperPreview() {
     const box = document.getElementById('paperPreviewSheets');
     const room = box.clientWidth - 32;
-    box.querySelectorAll('.print-sheet, section.docx').forEach(page => {
+    box.querySelectorAll('.print-sheet, .form-page').forEach(page => {
         page.style.zoom = '';
         page.style.zoom = Math.min(1, room / page.offsetWidth);
     });
@@ -2591,33 +2591,6 @@ async function previewServiceLog(apptId) {
     fitPaperPreview();
 }
 
-// The school's Word forms render as HTML with docx-preview, one section
-// per page, so they preview and print like the Service Log.
-async function renderDocxPages(blobs, container, pageClass) {
-    container.innerHTML = '';
-    for (const blob of blobs) {
-        const page = document.createElement('div');
-        container.append(page);
-        await docx.renderAsync(blob, page, null, { inWrapper: false, ignoreLastRenderedPageBreak: true });
-        if (pageClass) page.querySelectorAll('section.docx').forEach(s => s.classList.add(pageClass));
-        // The forms are set in Times New Roman. A computer without it would use a
-        // much wider font and push the filled-in lines around, so fall back to
-        // Tinos (same letter widths, loaded in staff.html).
-        page.querySelectorAll('style').forEach(s => {
-            s.textContent = s.textContent.replaceAll("'Times New Roman'", "'Times New Roman', Tinos, serif");
-        });
-        // A header picture placed above the page edge (a form's logo)
-        // gets cut off here, though Word shows it whole: move it down onto the page.
-        page.querySelectorAll('section.docx img').forEach(img => {
-            const above = img.closest('section').getBoundingClientRect().top - img.getBoundingClientRect().top + 4; // 4px gap
-            if (above > 0) img.style.top = `calc(${img.style.top || '0px'} + ${above / (img.getBoundingClientRect().height / img.offsetHeight)}px)`;
-        });
-    }
-    await document.fonts.ready; // measure the filled lines in the font that prints
-    fitFilledValues(container);
-    fitPaperPreview();
-}
-
 const PRINT_BUTTON = '<button class="btn btn-primary" onclick="printPaperPreview()">Print</button>';
 
 // The WBL Hours sheets: a picture of the school's blank form with the
@@ -2631,23 +2604,31 @@ async function previewHoursSheets(apptId, kind) {
         ? 'Credits 30 minutes to the students on the ticket when it was created.'
         : 'Each logged session fills a date line. A new team or a sixth session starts another sheet.';
     const sheets = openPaperPreview(`Hours: ${label} · Ticket #${apptId}`, note, PRINT_BUTTON);
-    sheets.innerHTML = pages.map(values => `<div><section class="docx hours-form"><img src="forms/wbl-hours.png" alt="">${
-        Object.entries(values).filter(([key, v]) => v && HOURS_LINES[key]).map(([key, v]) => {
-            const [x1, x2, y, size = 12] = HOURS_LINES[key];
-            return `<span style="left:${x1}in; width:${x2 - x1}in; top:${y}in; font-size:${size}pt;">${escapeHtml(v)}</span>`;
+    await drawFormPages(sheets, pages.map(values => ({ src: 'forms/wbl-hours.png', lines: HOURS_LINES, values })));
+}
+
+// The school's paper forms are pictures of the blank form (saved as a PDF by
+// Word, 200 dpi) with each value written at a measured spot, so nothing on
+// the form can move on any computer. lines: key -> [start, end, y, pt = 12,
+// bottom]. y is where the text's baseline sits; with a bottom, the value
+// wraps from y (the top of its first line) down to bottom instead.
+async function drawFormPages(container, pages) {
+    container.innerHTML = pages.map(({ src, lines, values }) => `<div><section class="form-page"><img src="${src}" alt="">${
+        Object.entries(values).filter(([key, v]) => v && lines[key]).map(([key, v]) => {
+            const [x1, x2, y, size = 12, bottom] = lines[key];
+            const box = bottom ? ` class="wrap" style="height:${bottom - y}in;` : ' style="';
+            return `<span${box} left:${x1}in; width:${x2 - x1}in; top:${y}in; font-size:${size}pt;">${escapeHtml(v)}</span>`;
         }).join('')}</section></div>`).join('');
     await document.fonts.ready;
-    // A value too long for its line shrinks until it fits.
-    sheets.querySelectorAll('.hours-form span').forEach(span => {
-        for (let pt = parseFloat(span.style.fontSize); span.scrollWidth > span.clientWidth && pt > 6; pt -= .5) span.style.fontSize = `${pt}pt`;
+    // A value too big for its space shrinks until it fits.
+    container.querySelectorAll('.form-page span').forEach(span => {
+        for (let pt = parseFloat(span.style.fontSize); (span.scrollWidth > span.clientWidth || span.scrollHeight > span.clientHeight) && pt > 6; pt -= .5) span.style.fontSize = `${pt}pt`;
     });
     fitPaperPreview();
 }
 
 // Where each blank line is on forms/wbl-hours.png, in inches from the top
-// left: [start, end, line height, font size in pt (12 if left out)].
-// The picture is the school's blank WBL Hours form saved as a PDF by Word,
-// at 200 dpi; the lines were measured from it.
+// left (see drawFormPages).
 const HOURS_LINES = {
     DEVICE: [3.59, 7.2, 3.005, 20],
     AM: [2.155, 2.745, 4.945], PM: [3.19, 3.86, 4.945],
@@ -2657,45 +2638,6 @@ const HOURS_LINES = {
     ...Object.fromEntries([[1.52, 6.86], [1.555, 7.435], [1.715, 8.01], [1.62, 8.585], [1.55, 9.16]].flatMap(([x, y], i) => [
         [`DATE${i + 1}`, [x, 3.12, y]], [`START${i + 1}`, [4.445, 5.535, y]], [`END${i + 1}`, [6.57, 7.66, y]]]))
 };
-
-// A filled value travels through the .docx between invisible markers:
-// ⁠ blank ⁡ value ⁠. fitFilledValues finds them once the form
-// is on screen.
-const markField = (value, blank = '') => `⁠${blank}⁡${escapeHtml(value)}⁠`;
-
-// Keeps every filled value in its place: a value with a blank sits on top
-// of it (the blank keeps its width), one without stays on its line, and the
-// text shrinks until it fits, so nothing after it moves.
-function fitFilledValues(root) {
-    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-    const nodes = [];
-    while (walker.nextNode()) if (walker.currentNode.data.includes('⁠')) nodes.push(walker.currentNode);
-    for (const node of nodes) {
-        const [before, blank, value, after] = node.data.split(/[⁠⁡]/);
-        const box = document.createElement('span');
-        const text = document.createElement('span');
-        text.textContent = value;
-        node.replaceWith(before, box, after);
-        const line = box.closest('p') || box.parentElement;
-        const oneLine = line.offsetHeight;
-        // The preview's own style sets spans in a paragraph to 12pt; take the run's size instead.
-        box.style.fontSize = text.style.fontSize = 'inherit';
-        if (blank) {
-            box.textContent = blank;
-            // One piece, its line still showing under the value. (Not
-            // inline-block: Chrome doesn't scale those under the preview's zoom.)
-            box.style.cssText += 'position: relative; white-space: nowrap;';
-            text.style.cssText += 'position: absolute; left: 0; top: 0; white-space: nowrap; text-indent: 0;'; // the line's first-line indent would push it right
-        }
-        box.append(text);
-        const fits = () => blank ? text.offsetWidth <= box.offsetWidth : line.offsetHeight <= oneLine;
-        const full = parseFloat(getComputedStyle(text).fontSize);
-        let size = full;
-        // ponytail: 6px is the floor; a value too long even at that size still spills
-        while (!fits() && size > 6) text.style.fontSize = `${size -= .5}px`;
-        if (blank) text.style.top = `${(full - size) * .8}px`; // smaller text drops back onto the line
-    }
-}
 
 // 'creation': one 30-minute session starting when the ticket was created,
 // credited to everyone on the ticket at creation. 'repair': every logged
@@ -2762,12 +2704,12 @@ async function buildHoursSheets(apptId, kind) {
 function printPaperPreview() {
     if (paperShowing === `helpdesk-${helpDeskDue}`) helpDeskDue = null;
     const area = document.getElementById('printArea');
-    const previews = [...document.querySelectorAll('#paperPreviewSheets :is(.print-sheet, section.docx)')];
+    const previews = [...document.querySelectorAll('#paperPreviewSheets :is(.print-sheet, .form-page)')];
     area.innerHTML = document.getElementById('paperPreviewSheets').innerHTML;
     // A page longer than letter paper (8.5 x 11in at 96px an inch; on screen
     // each sheet already includes its margins) prints scaled down to fit
     // instead of cut off.
-    area.querySelectorAll('.print-sheet, section.docx').forEach((page, i) => {
+    area.querySelectorAll('.print-sheet, .form-page').forEach((page, i) => {
         previews[i].style.zoom = '';
         page.style.zoom = Math.min(1, 816 / previews[i].offsetWidth, 1056 / previews[i].offsetHeight);
     });
@@ -2776,15 +2718,24 @@ function printPaperPreview() {
     window.print();
 }
 
-// The school's Help Desk Ticket with {{KEY}} after each label (see
-// scripts/make-help-desk-template.py). Signatures stay blank for the customer.
-const HELP_DESK_TEMPLATE = 'forms/help-desk-template.docx?v=2';
+// The school's Help Desk Ticket, 2 pages, filled like the Hours sheet
+// (drawFormPages). Signatures stay blank for the customer. The form's stray
+// "M bMain Office" before the title was left out of the picture.
+const HELP_DESK_LINES = [{
+    INTAKE: [6.83, 7.95, 2.14],
+    CUSTOMER: [2.16, 5.4, 2.473], CONTACT: [6.67, 7.95, 2.473],
+    CLASS: [1.88, 7.95, 2.87], ROOM: [2.05, 7.95, 3.27],
+    MODEL: [2.62, 7.95, 3.667], SERIAL: [1.75, 7.95, 4.267],
+    PASSWORD: [2.41, 7.95, 4.863],
+    PROBLEM: [2.42, 7.95, 5.089, 12, 5.6],
+    DATE: [6.2, 7.6, 6.957], TECH: [2.08, 7.95, 7.72]
+}, {
+    INTAKE: [7.2, 8, 6.466],
+    CUSTOMER: [2.92, 5.9, 7.399], DATE: [6.45, 7.95, 7.399]
+}];
 
 async function previewHelpDesk(apptId) {
     const appt = appointments.find(a => a.id === apptId);
-    const response = await fetch(HELP_DESK_TEMPLATE);
-    if (!response.ok) { alert('Could not load the Help Desk Ticket.'); return; }
-    const zip = await JSZip.loadAsync(await response.arrayBuffer());
     const values = {
         INTAKE: `#${appt.id}`,
         CUSTOMER: appt.name,
@@ -2798,15 +2749,11 @@ async function previewHelpDesk(apptId) {
         TECH: techs.find(t => t.name === appt.created_by)?.full_name || appt.created_by,
         DATE: new Date(appt.created_at).toLocaleDateString()
     };
-    const xml = (await zip.file('word/document.xml').async('string'))
-        .replace(/\{\{(\w+)\}\}/g, (_, key) => values[key] ? markField(values[key]) : '');
-    zip.file('word/document.xml', xml);
 
     const sheets = openPaperPreview(`Help Desk Ticket · Ticket #${appt.id}`,
         'Print this when the device comes in and have the customer sign both pages.', PRINT_BUTTON);
     paperShowing = `helpdesk-${appt.id}`;
-    // Tighter spacing so each page fits one sheet (styles.css, .help-desk).
-    await renderDocxPages([await zip.generateAsync({ type: 'blob' })], sheets, 'help-desk');
+    await drawFormPages(sheets, HELP_DESK_LINES.map((lines, i) => ({ src: `forms/help-desk-${i + 1}.png`, lines, values })));
 }
 
 function serviceLogHtml(appt, logs, studentNames, techName) {
