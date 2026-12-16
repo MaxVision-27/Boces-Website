@@ -1,5 +1,35 @@
 [
   {
+    "date": "2026-12-15",
+    "title": "Grades for finished repairs",
+    "text": "When a repair is picked up, the teacher can give it one grade (0 to 100) and a note. Only the teacher and the students on that ticket can see it. Tickets that still need a grade show first in the Ticket Pool."
+  },
+  {
+    "date": "2026-12-15",
+    "title": "One place for work sessions",
+    "text": "Log a session and see past sessions in the same Work sessions box. Anyone on the ticket can change a session's date, times or note, or delete it. The teacher sees every change."
+  },
+  {
+    "date": "2026-12-15",
+    "title": "Parts are links now",
+    "text": "Paste the link to the part the customer needs and its name fills in. Each part gets a QR code for the customer, and their tracker shows a Buy it here link. Removed parts are saved and can be brought back."
+  },
+  {
+    "date": "2026-12-15",
+    "title": "New Ticket in three steps",
+    "text": "New Ticket is now three short pages: the customer, the device, and what's wrong. What's wrong also asks when it started, what happened right before, what's been tried, and any scratches or damage."
+  },
+  {
+    "date": "2026-12-15",
+    "title": "Small i buttons explain things",
+    "text": "Hover the i next to Status, Waiting for part, Work sessions, Parts and Paperwork for a one-line explanation. Service Log and Hours sheets are also in the Work sessions header now."
+  },
+  {
+    "date": "2026-12-15",
+    "title": "A simpler ticket",
+    "text": "We took out three things nobody used: the Tech Forum, the Where it's kept shelf box, and the Invoice. The Help Desk Ticket, Customer Slip, Service Log, and Hours sheets are all still under Paperwork."
+  },
+  {
     "date": "2026-11-20",
     "title": "Print the Help Desk Ticket first",
     "text": "After New Ticket, the Ticket Created box stays until you print the Help Desk Ticket for the customer to sign. The Help Desk Ticket now prints on two pages."

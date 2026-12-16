@@ -58,7 +58,7 @@ function fakeDb(tables) {
     return { from, rpc: async () => ({ data: null, error: null }) };
 }
 
-const SAMPLE_PART = 'Power supply for Dell OptiPlex 7080';
+const SAMPLE_PART = 'https://www.amazon.com/Dell-OptiPlex-7080-Power-Supply/dp/B08XYZ1234';
 const SAMPLE_SEND_BACK_NOTE = 'The screen still flickers when the lid is half open. Check the display cable.';
 
 function enterSandbox(role) {
@@ -79,21 +79,6 @@ function enterSandbox(role) {
         team_tech_ids: team, created_at: daysAgo(days)
     });
     let tickets, logs, requests;
-    const posts = [
-        {
-            id: 3, created_at: daysAgo(6), updated_at: null, tech_id: 2, author_name: 'Jordan (sample)',
-            title: 'Laptop screen flickers when the lid moves', device: 'Dell Latitude 5420', device_type: 'Laptop', tags: ['Screen'],
-            body: 'It was the display cable, not the panel. Take off the hinge covers (two screws under the back rubber feet), reseat the cable at both ends, and test before you close it up.',
-            links: ['https://www.youtube.com/results?search_query=dell+latitude+5420+display+cable'], ticket_id: null, ticket_notes: null
-        },
-        {
-            id: 4, created_at: daysAgo(2), updated_at: null, tech_id: 3, author_name: 'Priya (sample)',
-            title: 'Phone battery dead by lunch', device: 'iPhone 12', device_type: 'Phone', tags: ['Battery', 'Software'],
-            body: 'Check Settings > Battery > Battery Health first. Under 80% means it needs a new battery. Above that, look for an app with lots of background activity.',
-            links: ['https://www.ifixit.com/Device/iPhone_12'], ticket_id: 30,
-            ticket_notes: 'Battery health 71%. Customer is ordering a battery.\nInstalled the new battery. Health reads 100%.'
-        }
-    ];
 
     if (role === 'admin') {
         techs = [{ id: 1, name: 'Alex (sample)', session: 'AM' }, { id: 2, name: 'Jordan (sample)', session: 'PM' }, { id: 3, name: 'Priya (sample)', session: 'PM' }];
@@ -132,22 +117,23 @@ function enterSandbox(role) {
     myTimeLogs = [];
     dropOffs = requests.map(r => ({ ...r }));
     realDb ??= db; // logout still reaches the real database
-    db = fakeDb({ repair_requests: tickets, time_logs: logs, techs: techs.map(t => ({ ...t })), stats: [], forum_posts: posts, drop_off_requests: requests });
+    db = fakeDb({ repair_requests: tickets, time_logs: logs, techs: techs.map(t => ({ ...t })), stats: [], drop_off_requests: requests });
     // Native dialogs would stall the tour; the page reload on exit brings them back.
     window.alert = () => {};
     window.confirm = () => true;
     confirmAction = async () => true;
-    askText = async ({ title, value }) => ({ 'Waiting for part': SAMPLE_PART, 'Send it back': SAMPLE_SEND_BACK_NOTE })[title] ?? value;
+    askText = async ({ title, value }) => ({ 'Waiting for part': SAMPLE_PART, 'Part name': 'Power supply for Dell OptiPlex 7080', 'Send it back': SAMPLE_SEND_BACK_NOTE })[title] ?? value;
     populateAppointmentsModal();
     renderDropOffs();
     return showHomeView(); // the visible section still shows real tickets
 }
 
 const $g = sel => document.querySelector(sel);
-// Folded sections open when the guide points at them.
+// The guide opens the ticket section it points at.
 const wsCard = title => {
+    if (document.querySelector(`#ticketWorkspaceContainer .ws-nav [data-panel="${title}"]`)) showWsPanel(title);
     const card = [...document.querySelectorAll('#ticketWorkspaceContainer .ws-card')]
-        .find(c => c.querySelector('h3')?.textContent === title);
+        .find(c => c.dataset.panel === title);
     if (card?.tagName === 'DETAILS') card.open = true;
     return card;
 };
@@ -183,46 +169,15 @@ function fillNewTicket() {
     Object.entries(example).forEach(([id, value]) => { $g(`#${id}`).value ||= value; });
     $g('#techApptDevice').value = 'Laptop';
     $g('#techApptOwner').value ||= 'personal';
+    $g('#techApptBefore').value ||= 'Dropped it on the floor';
+    $g('#techApptCosmetic').value ||= 'Scuff on the lid';
     onDeviceOwnerChange();
 }
 
+const fillTicketPage = page => () => { fillNewTicket(); showTicketPage(page); };
+
 async function showServiceLogPreview(id) {
     if (!isOpen('paperPreviewModal')) { await ensureWorkspace(id); await previewServiceLog(id); }
-}
-
-async function ensureForum() {
-    if (!isOpen('forumModal')) { closeAllModals(); await openForum(); }
-    else showForumList();
-}
-
-async function ensureForumForm() {
-    if (!isOpen('forumModal')) { closeAllModals(); await openForum(); }
-    if (document.getElementById('forumDetail').hidden || !$g('#forumTitle')) await openForumForm();
-}
-
-async function ensureForumPost(id) {
-    if (!isOpen('forumModal')) { closeAllModals(); await openForum(); }
-    const detail = document.getElementById('forumDetail');
-    if (detail.hidden || detail.dataset.post !== String(id)) showForumPost(id);
-}
-
-const forumFormCard = field => $g(field)?.closest('.ws-card');
-
-// The example post the tech tour writes, filled in only where empty.
-async function fillForumSample() {
-    await ensureForumForm();
-    $g('#forumTitle').value ||= 'Replacing missing keys on an HP keyboard';
-    $g('#forumDevice').value ||= 'HP 250 G8';
-    $g('#forumDeviceType').value ||= 'Laptop';
-    if (!$g('.forum-tag-pick:checked')) $g('.forum-tag-pick[value="Keyboard"]').checked = true;
-    $g('#forumBody').value ||= 'Order the whole keyboard, not single keys.\n1. Take out the battery and the screws under the rubber feet.\n2. Pop the keyboard up from the top edge with a plastic pry tool.\n3. Flip up the ribbon cable latch before you pull the keyboard out.';
-    $g('#forumLinks').value ||= 'https://www.youtube.com/results?search_query=hp+250+g8+keyboard+replacement';
-}
-
-async function fillForumSampleNotes() {
-    await fillForumSample();
-    const pick = $g('#forumTicket');
-    if (pick && !pick.value) { pick.value = '35'; await importForumTicketNotes('35'); }
 }
 
 async function ensureWorkspace(id = guideTicketId()) {
@@ -256,30 +211,37 @@ const TECH_STEPS = [
         title: 'A customer walks in',
         text: 'Someone just dropped off a laptop with a cracked screen. Every repair starts with New Ticket.',
         setup: closeAllModals,
-        target: () => $g('#techToolbar [onclick^="openTechTicketModal"]'),
+        target: () => $g('.greeting [onclick^="openTechTicketModal"]'),
         click: true,
     },
     {
-        title: 'Fill in the Help Desk Ticket',
-        text: "The customer's name, a contact number, their class and room, whose device it is (school or personal), and the computer's make, model, and serial tag (usually on a sticker underneath). Only take the password for a personal device, and only if you need it to test. It stays hidden while the customer watches. We filled in an example.",
-        setup: fillNewTicket,
-        target: () => $g('#techTicketModal .form-row'),
+        title: '1. The customer',
+        text: "New Ticket is three short pages. First the customer: their name, a contact number, their email for updates, and their class and room. We filled in an example.",
+        setup: fillTicketPage(0),
+        target: () => $g('#techTicketModal .ticket-page[data-page="0"]'),
     },
     {
-        title: 'Describe the problem',
-        text: 'Write the problem in the customer\'s words.',
-        setup: fillNewTicket,
-        target: () => $g('#techApptIssue'),
+        title: '2. The device',
+        text: "Whose device it is (school or personal), and the computer's make, model, and serial tag (usually on a sticker underneath). Only take the password for a personal device, and only if you need it to test. It stays hidden while the customer watches.",
+        setup: fillTicketPage(1),
+        target: () => $g('#techTicketModal .ticket-page[data-page="1"]'),
+    },
+    {
+        title: "3. What's wrong",
+        text: "Ask what's going wrong, in the customer's words. Then ask when it started, what happened right before (a drop, a spill, an update), and what they tried. Those answers point you to the cause before you open it up. Write down any scratches or dents it already has, so nobody thinks we made them.",
+        setup: fillTicketPage(2),
+        target: () => $g('#techTicketModal .ticket-page[data-page="2"] .form-row'),
     },
     {
         title: 'Who is working with you?',
         text: 'Tick anyone helping on this repair. Everyone ticked gets 30 minutes of Ticket Creation hours.',
+        setup: fillTicketPage(2),
         target: () => $g('#techPartnerPicker'),
     },
     {
         title: 'The whole New Ticket form',
-        text: "That's everything on a new ticket: the customer, their device, the problem, and who's working on it. Next, create it.",
-        setup: fillNewTicket,
+        text: "That's a new ticket: the customer, their device, and what's wrong. The steps at the top go back to a page. Next, create it.",
+        setup: fillTicketPage(2),
         target: () => $g('#techTicketModal .modal-content'),
         section: true,
     },
@@ -362,7 +324,7 @@ const TECH_STEPS = [
     },
     {
         title: 'Log a work session',
-        text: 'Every time you work on it, log the date, when you started and stopped, and what you did. We filled in an example. This fills in the Service Log.',
+        text: 'Every time you work on it, log the date, when you started and stopped, and what you did under Work sessions. We filled in an example. This fills in the Service Log.',
         setup: async () => {
             await ensureWorkspace();
             const id = guideTicketId();
@@ -372,29 +334,29 @@ const TECH_STEPS = [
             $g(`#logEnd-${id}`).value ||= am ? '09:00' : '14:00';
             $g(`#logNote-${id}`).value ||= 'Took off the bezel. The LCD panel is cracked. Next: the customer orders a replacement panel.';
         },
-        target: () => wsCard('Log a work session'),
+        target: () => wsCard('Work sessions'),
     },
     {
         title: 'Save the session',
         text: 'Click Save Session.',
-        target: () => wsCard('Log a work session')?.querySelector('[onclick^="logTime"]'),
+        target: () => wsCard('Work sessions')?.querySelector('[onclick^="logTime"]'),
         click: true,
     },
     {
-        title: 'Work so far',
-        text: "Every session from everyone on the ticket shows here, oldest first. You can edit the note on your own sessions.",
+        title: 'Sessions so far',
+        text: "Every session from everyone on the ticket shows under the form, newest first. Anyone on the ticket can fix a session's date, times or note, or delete it. Your teacher sees what changed.",
         setup: ensureWorkspace,
-        target: () => wsCard('Work so far'),
+        target: () => wsCard('Work sessions')?.querySelector('.session-list-title'),
     },
     {
         title: 'Parts',
-        text: 'If the customer bought a part for this repair, list it here. Leave it blank if it did not need one.',
+        text: 'Paste the link to any part the customer has to buy. The name fills in from the link. QR Code opens a slip the customer can scan or take home. Removed parts stay under Show removed parts.',
         setup: ensureWorkspace,
         target: () => wsCard('Parts'),
     },
     {
         title: 'Need a part?',
-        text: "If the customer has to buy a part, before you start or partway through, press Waiting for part and write which part. Their tracker shows Waiting for part with the part's name. When they bring it in, press Part arrived to keep repairing.",
+        text: "If the customer has to buy a part, before you start or partway through, press Waiting for part and paste the part's link. A QR code to it opens for the customer, and their tracker shows the part with a Buy link. When they bring it in, press Part arrived to keep repairing.",
         setup: async () => { await ensureWorkspace(); await sandboxStatus('in_progress'); },
         target: () => $g('#ticketWorkspaceContainer .ws-next [onclick^="waitForPart"]')
     },
@@ -433,7 +395,7 @@ const TECH_STEPS = [
     },
     {
         title: 'The whole ticket',
-        text: "That's a ticket: the problem and team at the top, the next-step box, and logging your sessions. Work so far, Parts, Paperwork, and Ticket details fold away. Click a name to open it.",
+        text: "That's a ticket: the problem and team at the top, the next-step box, and logging your sessions. The menu on the left opens each part of the ticket: logging, work so far, parts, Paperwork, and ticket details.",
         setup: ensureWorkspace,
         target: () => $g('#ticketWorkspaceModal'),
         section: true,
@@ -446,86 +408,9 @@ const TECH_STEPS = [
         target: () => $g('#techToolbar [onclick^="openMyHours"]'),
     },
     {
-        chapter: "The Forum",
-        title: 'Stuck? Check the Forum',
-        text: 'Other students post how they fixed things: the steps, YouTube videos, and part links. Look here before you ask someone.',
-        setup: closeAllModals,
-        target: () => $g('#techToolbar [onclick^="openForum"]'),
-        click: true,
-    },
-    {
-        title: 'Search and filter',
-        text: 'Type a device or a problem, pick a device type, or tap filters like Screen or Battery.',
-        setup: ensureForum,
-        target: () => $g('#forumFilters'),
-    },
-    {
-        title: 'Read a post',
-        text: "Each card shows the device and its filters. Open Jordan's fix for a flickering laptop screen.",
-        setup: ensureForum,
-        target: () => $g('#forumList .folder-card[onclick="showForumPost(3)"]'),
-        click: true,
-    },
-    {
-        title: 'What a good post looks like',
-        text: 'The device, the steps that fixed it, and a video to watch. Short, clear, and easy to follow.',
-        setup: () => ensureForumPost(3),
-        target: () => $g('#forumModal .modal-content'),
-        section: true,
-    },
-    {
-        title: 'Share a fix',
-        text: 'Fixed something tricky? Post it so the next student can learn from you.',
-        setup: ensureForum,
-        target: () => $g('#forumNewBtn'),
-        click: true,
-    },
-    {
-        title: 'Title, device, and filters',
-        text: 'Give it a clear title, the exact device, its type, and at least one filter so others can find it. We filled in an example.',
-        setup: fillForumSample,
-        target: () => forumFormCard('#forumTitle'),
-    },
-    {
-        title: 'How you fixed it',
-        text: 'Number your steps. Add links to videos or the part you used, one per line.',
-        setup: fillForumSample,
-        target: () => forumFormCard('#forumBody'),
-    },
-    {
-        title: 'Add your ticket notes (optional)',
-        text: 'Pick a repair you finished and its session notes come over. Only the notes, never the customer. You can edit them before posting.',
-        setup: fillForumSampleNotes,
-        target: () => forumFormCard('#forumNotes'),
-    },
-    {
-        title: 'The whole post form',
-        text: "That's everything in a post. Keep it clean: posts with swear words are blocked.",
-        setup: fillForumSampleNotes,
-        target: () => $g('#forumModal .modal-content'),
-        section: true,
-    },
-    {
-        title: 'Post it',
-        text: 'Click Post.',
-        setup: fillForumSampleNotes,
-        target: () => $g('#forumDetail [onclick^="saveForumPost"]'),
-        click: true,
-    },
-    {
-        title: 'Your post is live',
-        text: 'It is in the list for everyone now. You can edit or delete your own posts any time.',
-        setup: async () => {
-            const mine = forumPosts.find(p => p.tech_id === currentTechId);
-            if (mine) await ensureForumPost(mine.id);
-        },
-        target: () => $g('#forumModal .modal-content'),
-        section: true,
-    },
-    {
         chapter: "Wrapping up",
-        title: 'Tech Tools',
-        text: 'This page is Tech Tools. New Ticket, the Forum, and this guide are at the top; your tickets, drop-offs, and hours are in the tabs below. Log Out is in the top bar.',
+        title: 'Your page',
+        text: 'Your tickets, drop-offs, and hours are in the tabs at the top. New Ticket is the green button under them. This guide, Updates, Light or dark, and Log Out are in the menu under your name, top right.',
         setup: closeAllModals,
         target: () => $g('#techToolbar'),
         section: true,
@@ -572,7 +457,7 @@ const ADMIN_STEPS = [
         title: 'Read what they did',
         text: "Every session from the students on this ticket, with their notes. Read it before you decide.",
         setup: () => ensureWorkspace(CHECK_ID),
-        target: () => wsCard('Work so far'),
+        target: () => wsCard('Work sessions'),
     },
     {
         title: 'Not right yet? Send it back',
@@ -596,13 +481,13 @@ const ADMIN_STEPS = [
     },
     {
         title: 'Paperwork',
-        text: 'Open the Help Desk Ticket, Service Log, Invoice, and Hours sheets from here. Each one shows a preview of the real form before you print it.',
+        text: 'Open the Help Desk Ticket, Customer Slip, Service Log, and Hours sheets from here. Each one shows a preview of the real form before you print it.',
         setup: async () => { await ensureWorkspace(CHECK_ID); await sandboxStatus('completed', CHECK_ID, { review_note: null }); },
         target: () => wsCard('Paperwork'),
     },
     {
         title: 'The whole ticket, from your side',
-        text: "The check-off box sits at the top. Below it, click a name to open that section: the students on it, their work, parts, paperwork, ticket details with the customer's contact, and delete.",
+        text: "The check-off box sits at the top. The menu on the left opens each part: the students on it, their work, parts, paperwork, ticket details with the customer's contact, and delete.",
         setup: () => ensureWorkspace(CHECK_ID),
         target: () => $g('#ticketWorkspaceModal'),
         section: true,
@@ -694,43 +579,15 @@ const ADMIN_STEPS = [
         section: true,
     },
     {
-        chapter: "The Forum",
-        title: 'The Forum',
-        text: 'Students share fixes, videos, and part links here. Open it to read along.',
-        setup: closeAllModals,
-        target: () => $g('#adminPanel [onclick^="openForum"]'),
-        click: true,
-    },
-    {
-        title: 'Read a post',
-        text: "Open Priya's post about a phone battery.",
-        setup: ensureForum,
-        target: () => $g('#forumList .folder-card[onclick="showForumPost(4)"]'),
-        click: true,
-    },
-    {
-        title: 'Remove a post if needed',
-        text: 'You can delete any post: customer info, off-topic posts, or advice that could damage a device. Swear words are already blocked.',
-        setup: () => ensureForumPost(4),
-        target: () => $g('#forumDetail [onclick^="deleteForumPost"]'),
-    },
-    {
-        title: 'The whole Forum',
-        text: 'Search, device types, filters, and every post, newest first.',
-        setup: ensureForum,
-        target: () => $g('#forumModal .modal-content'),
-        section: true,
-    },
-    {
         chapter: "Wrapping up",
         title: "The students' guide",
-        text: 'Techs have their own Workflow Guide under Tech Tools. Pick Present to the class to teach it on the projector.',
+        text: 'Techs have their own Workflow Guide in the menu under their name. Open this menu, pick Workflow Guide, then Present to the class to teach it on the projector.',
         setup: closeAllModals,
-        target: () => $g('#adminPanel [onclick^="openWorkflowGuide"]'),
+        target: () => $g('#accountMenu summary'),
     },
     {
         title: 'The Admin Panel',
-        text: 'This page is the Admin Panel. The Forum, Update Stats, and this guide are at the top; the Ticket Pool, Drop-offs, and Manage Students are tabs. Log Out is in the top bar.',
+        text: 'The Ticket Pool, Drop-offs, and Manage Students are tabs. Update Stats, TV Password, this guide, and Log Out are in the menu under Admin, top right.',
         setup: closeAllModals,
         target: () => $g('#adminPanel'),
         section: true,

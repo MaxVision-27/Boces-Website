@@ -2,14 +2,13 @@
 <html lang="en"><head><meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
 
     <meta http-equiv="Content-Security-Policy" content="script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://qfvzgmkfkxvvcmixcmzy.supabase.co; connect-src 'self' https://cdn.jsdelivr.net https://qfvzgmkfkxvvcmixcmzy.supabase.co https://qfvzgmkfkxvvcmixcmzy.functions.supabase.co;">
-    <link rel="stylesheet" href="css/styles.css?v=58">
+    <link rel="stylesheet" href="css/styles.css?v=71">
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js" integrity="sha384-+mbV2IY1Zk/X1p/nWllGySJSUN8uMs+gUAN10Or95UBH0fpj6GfKgPmgC5EXieXG" crossorigin="anonymous" defer></script>
     <script src="https://cdn.jsdelivr.net/npm/docx-preview@0.4.1/dist/docx-preview.min.js" integrity="sha384-DifWB1GSGsQgwTegPEbGdEMnGZpmfhUsx9A3WuHv+rfQVCFXMhawW/v4AZcP1FzL" crossorigin="anonymous" defer></script>
     <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js" integrity="sha384-8FWZA6BGMXhsfO+BLtrJK0We6gg5o1JyO8xQm6peWDEUs17ACA5ziE/NIAkl9z2k" crossorigin="anonymous" defer></script>
-    <script src="js/main.js?v=70" defer></script>
-    <script src="js/forum.js?v=5" defer></script>
-    <script src="js/guide.js?v=27" defer></script>
+    <script src="js/main.js?v=91" defer></script>
+    <script src="js/guide.js?v=34" defer></script>
 
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="robots" content="noindex">
@@ -20,15 +19,22 @@
 <!-- Staff area: the tools only, away from the public site. Logging out goes back to it. -->
 <nav class="site-nav" id="siteNav">
     <div class="site-nav-inner">
-        <span class="site-nav-brand">BarryTech Repair Lab · Staff</span>
+        <span class="site-nav-brand">BarryTech Repair Lab / <strong>Staff</strong></span>
         <div class="site-nav-links">
             <a href="./">Public site</a>
         </div>
-        <div class="site-nav-actions">
-            <span class="role-indicator hidden" id="roleIndicator" onclick="onRoleIndicatorClick()"></span>
-            <button class="btn-nav-login" data-signed-in hidden onclick="openAppearance()">Theme</button>
-            <button class="btn-nav-login" data-signed-in hidden onclick="logout()">Log Out</button>
-        </div>
+        <!-- Name menu: everything that isn't the day's work. Closes on a pick, a click outside, or Escape (main.js). -->
+        <details class="account-menu" id="accountMenu" data-signed-in hidden>
+            <summary><span class="role-indicator hidden" id="roleIndicator"></span><span class="update-dot" hidden></span></summary>
+            <div class="account-panel">
+                <button type="button" onclick="openWorkflowGuide()">Workflow Guide</button>
+                <button type="button" onclick="openUpdateLog()">Updates<span class="update-dot" hidden></span></button>
+                <button type="button" onclick="openAppearance()">Light or dark</button>
+                <button type="button" data-admin-only hidden onclick="openModal('updateStatsModal'); populateStatsModal();">Update Stats</button>
+                <button type="button" data-admin-only hidden onclick="setTvPassword()">TV Password</button>
+                <button type="button" class="account-logout" onclick="logout()">Log Out</button>
+            </div>
+        </details>
     </div>
 </nav>
 
@@ -39,48 +45,34 @@
         <button class="btn btn-primary" onclick="openModal('loginModal')">Log In</button>
     </div>
 
-    <!-- A hello for whoever is signed in, filled in by renderGreeting() -->
-    <div class="greeting" data-signed-in hidden>
-        <h2><svg class="greeting-spark" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.5l2.6 7.9 7.9 2.6-7.9 2.6L12 22.5l-2.6-7.9L1.5 12l7.9-2.6z"/></svg><span id="greeting">Welcome back</span></h2>
-        <p id="greetingLine"></p>
-    </div>
-
-    <!-- Admin Panel: the admin's page header. The tabs switch the sections below. -->
+    <!-- Admin tabs: they switch the sections below -->
     <section class="staff-dash" id="adminPanel" style="display: none;">
-        <header class="staff-head">
-            <h1>Admin Panel</h1>
-            <div class="staff-actions">
-                <button class="btn btn-outline" onclick="openForum()">Forum</button>
-                <button class="btn btn-outline" onclick="openModal('updateStatsModal'); populateStatsModal();">Update Stats</button>
-                <button class="btn btn-outline" onclick="setTvPassword()">TV Password</button>
-                <button class="btn btn-outline" onclick="openUpdateLog()">Updates<span class="update-dot" hidden></span></button>
-                <button class="btn btn-outline" onclick="openWorkflowGuide()">Workflow Guide</button>
+        <div class="staff-bar">
+            <div class="staff-tabs" role="tablist">
+                <button type="button" role="tab" class="staff-tab" data-view="classCheckView" onclick="openClassCheck()">Class Check</button>
+                <button type="button" role="tab" class="staff-tab" data-view="ticketPoolModal" onclick="openModal('ticketPoolModal')">Ticket Pool<span id="checkoffCount"></span></button>
+                <button type="button" role="tab" class="staff-tab" data-view="dropOffsView" onclick="openDropOffs()">Drop-offs<span class="drop-off-count"></span></button>
+                <button type="button" role="tab" class="staff-tab" data-view="manageStudentsModal" onclick="openManageStudents(true)">Manage Students</button>
             </div>
-        </header>
-        <div class="staff-tabs" role="tablist">
-            <button type="button" role="tab" class="staff-tab" data-view="ticketPoolModal" onclick="openModal('ticketPoolModal')">Ticket Pool<span id="checkoffCount"></span></button>
-            <button type="button" role="tab" class="staff-tab" data-view="dropOffsView" onclick="openDropOffs()">Drop-offs<span class="drop-off-count"></span></button>
-            <button type="button" role="tab" class="staff-tab" data-view="manageStudentsModal" onclick="openManageStudents(true)">Manage Students</button>
         </div>
     </section>
 
-    <!-- Tech Tools: the tech's page header -->
+    <!-- Tech tabs -->
     <section class="staff-dash" id="techToolbar" style="display: none;">
-        <header class="staff-head">
-            <h1>Tech Tools</h1>
-            <div class="staff-actions">
-                <button class="btn btn-primary" onclick="openTechTicketModal()">+ New Ticket</button>
-                <button class="btn btn-outline" onclick="openForum()">Forum</button>
-                <button class="btn btn-outline" onclick="openUpdateLog()">Updates<span class="update-dot" hidden></span></button>
-                <button class="btn btn-outline" onclick="openWorkflowGuide()">Workflow Guide</button>
+        <div class="staff-bar">
+            <div class="staff-tabs" role="tablist">
+                <button type="button" role="tab" class="staff-tab" data-view="myTicketsModal" onclick="viewMyTickets()">My Tickets</button>
+                <button type="button" role="tab" class="staff-tab" data-view="dropOffsView" onclick="openDropOffs()">Drop-offs<span class="drop-off-count"></span></button>
+                <button type="button" role="tab" class="staff-tab" data-view="myHoursModal" onclick="openMyHours()">My Hours</button>
             </div>
-        </header>
-        <div class="staff-tabs" role="tablist">
-            <button type="button" role="tab" class="staff-tab" data-view="myTicketsModal" onclick="viewMyTickets()">My Tickets</button>
-            <button type="button" role="tab" class="staff-tab" data-view="dropOffsView" onclick="openDropOffs()">Drop-offs<span class="drop-off-count"></span></button>
-            <button type="button" role="tab" class="staff-tab" data-view="myHoursModal" onclick="openMyHours()">My Hours</button>
         </div>
     </section>
+
+    <!-- The hello for whoever is signed in (renderGreeting), and the tech's one main button -->
+    <header class="greeting" data-signed-in hidden>
+        <div><h1 id="greeting">Welcome back</h1><p id="greetingLine"></p></div>
+        <button class="btn btn-primary" data-tech-only hidden onclick="openTechTicketModal()">New Ticket</button>
+    </header>
 
     <!-- Sections on the page (they kept their old popup ids). showView() in
          main.js shows one at a time; an open ticket replaces the tabs. -->
@@ -110,6 +102,11 @@
     <div class="staff-view" id="manageStudentsModal" style="display: none;">
         <p class="ws-hint">See what each student is working on and how many hours they've logged. New students show up in the "Who are you?" list when they log in as Tech.</p>
         <div id="manageStudentsContainer"></div>
+    </div>
+
+    <!-- Start of class: every open ticket, who's on it, and their last note (admin) -->
+    <div class="staff-view" id="classCheckView" style="display: none;">
+        <div id="classCheckContainer"></div>
     </div>
 
     <div class="staff-view" id="myTicketsModal" style="display: none;">
@@ -186,34 +183,6 @@
     </div>
 </div>
 
-<!-- Tech Forum (js/forum.js): the list view's search and filters stay put while typing -->
-<div class="modal" id="forumModal" role="dialog" aria-modal="true">
-    <div class="modal-content wide">
-        <button type="button" class="close-btn" aria-label="Close" onclick="closeModal('forumModal')">×</button>
-        <div id="forumListView">
-            <h2>Tech Forum</h2>
-            <p class="ws-hint">Fixes, videos, and part links from other students. Search here before you ask someone.</p>
-            <button class="btn btn-primary" id="forumNewBtn" style="margin-bottom: 1rem;" onclick="openForumForm()">+ New Post</button>
-            <div id="forumFilters">
-                <div class="pool-filters">
-                    <input type="search" id="forumSearch" placeholder="Search titles, devices, and fixes" oninput="renderForumList()" autocomplete="off">
-                    <select id="forumType" onchange="renderForumList()">
-                        <option value="">All device types</option>
-                        <option>Laptop</option>
-                        <option>Desktop</option>
-                        <option>Tablet</option>
-                        <option>Phone</option>
-                        <option>Other</option>
-                    </select>
-                </div>
-                <div class="ws-actions" id="forumTagFilters" style="margin-bottom: 1rem;"></div>
-            </div>
-            <div id="forumList"></div>
-        </div>
-        <div id="forumDetail" hidden></div>
-    </div>
-</div>
-
 <!-- Workflow Guide: pick self-paced or class presentation (js/guide.js) -->
 <div class="modal" id="guideChooserModal" role="dialog" aria-modal="true" aria-labelledby="guideChooserTitle">
     <div class="modal-content" style="max-width: 560px;">
@@ -275,7 +244,7 @@
             <label for="hoursNote">What they did</label>
             <textarea id="hoursNote" rows="3" placeholder="Example: Missed logging on 11/5: replaced the screen."></textarea>
         </div>
-        <p class="ws-hint">The student sees "Edited by teacher" on this session.</p>
+        <p class="ws-hint" id="hoursHint"></p>
         <div class="ws-actions">
             <button class="btn btn-primary" onclick="saveHoursForm()">Save Hours</button>
             <button class="btn btn-danger" id="hoursDelete" onclick="deleteHours()">Delete Session</button>
@@ -304,8 +273,6 @@
         <p class="ws-hint" id="appearanceSaved"></p>
         <form id="lookForm" onchange="onLookChange()" onsubmit="return false;">
             <fieldset class="look-group"><legend>Light or dark</legend><div class="look-options"><label class="look-option"><input type="radio" name="mode" value="auto">Auto (match this device)</label><label class="look-option"><input type="radio" name="mode" value="light">Light</label><label class="look-option"><input type="radio" name="mode" value="dark">Dark</label></div></fieldset>
-            <fieldset class="look-group"><legend>Color theme</legend><div class="look-options"><label class="look-option"><input type="radio" name="theme" value="navy"><span class="swatch" style="background:#003d7a"></span>Navy</label><label class="look-option"><input type="radio" name="theme" value="ocean"><span class="swatch" style="background:#006d7f"></span>Ocean</label><label class="look-option"><input type="radio" name="theme" value="mint"><span class="swatch" style="background:#198069"></span>Mint</label><label class="look-option"><input type="radio" name="theme" value="forest"><span class="swatch" style="background:#1f6b40"></span>Forest</label><label class="look-option"><input type="radio" name="theme" value="slate"><span class="swatch" style="background:#4f5b6b"></span>Slate</label><label class="look-option"><input type="radio" name="theme" value="midnight"><span class="swatch" style="background:#3a3da6"></span>Midnight</label><label class="look-option"><input type="radio" name="theme" value="grape"><span class="swatch" style="background:#5f2c9b"></span>Grape</label><label class="look-option"><input type="radio" name="theme" value="rose"><span class="swatch" style="background:#b03478"></span>Rose</label><label class="look-option"><input type="radio" name="theme" value="crimson"><span class="swatch" style="background:#a3203a"></span>Crimson</label><label class="look-option"><input type="radio" name="theme" value="sunset"><span class="swatch" style="background:#b8461d"></span>Sunset</label><label class="look-option"><input type="radio" name="theme" value="coffee"><span class="swatch" style="background:#7c5134"></span>Coffee</label></div></fieldset>
-            <fieldset class="look-group"><legend>Background</legend><div class="look-options"><label class="look-option"><input type="radio" name="bg" value="plain"><span class="bg-swatch" style="background:var(--bg-plain)"></span>Plain</label><label class="look-option"><input type="radio" name="bg" value="gradient"><span class="bg-swatch" style="background:var(--bg-gradient)"></span>Soft gradient</label><label class="look-option"><input type="radio" name="bg" value="pattern"><span class="bg-swatch" style="background:var(--bg-pattern)"></span>Dots</label><label class="look-option"><input type="radio" name="bg" value="grid"><span class="bg-swatch" style="background:var(--bg-grid)"></span>Grid</label><label class="look-option"><input type="radio" name="bg" value="stripes"><span class="bg-swatch" style="background:var(--bg-stripes)"></span>Stripes</label><label class="look-option"><input type="radio" name="bg" value="circuit"><span class="bg-swatch" style="background:var(--bg-circuit)"></span>Circuit</label><label class="look-option"><input type="radio" name="bg" value="aurora"><span class="bg-swatch" style="background:var(--bg-aurora)"></span>Aurora</label><label class="look-option"><input type="radio" name="bg" value="bubbles"><span class="bg-swatch" style="background:var(--bg-bubbles)"></span>Bubbles</label><label class="look-option"><input type="radio" name="bg" value="stars"><span class="bg-swatch" style="background:var(--bg-stars)"></span>Stars</label></div></fieldset>
         </form>
         <button type="button" class="btn btn-primary" style="width: 100%;" onclick="closeModal('appearanceModal')">Done</button>
     </div>
@@ -345,7 +312,13 @@
         <h2 id="techTicketTitle">New Ticket</h2>
         <p id="techTicketIntro" style="font-size: 0.9rem; color: var(--ink-soft); margin-bottom: 1rem;">Everything the Help Desk Ticket needs. After you create it, print the Help Desk Ticket for the customer to sign.</p>
         <p class="from-request" id="techTicketFrom" hidden></p>
-        <div class="form-row">
+        <ol class="ticket-progress" aria-label="New Ticket steps">
+            <li><button type="button" onclick="showTicketPage(0)">1. Customer</button></li>
+            <li><button type="button" onclick="showTicketPage(1)">2. Device</button></li>
+            <li><button type="button" onclick="showTicketPage(2)">3. What's wrong</button></li>
+        </ol>
+        <section class="ticket-page" data-page="0">
+            <div class="form-row">
             <div class="form-group">
                 <label for="techApptName">Customer Name</label>
                 <input type="text" id="techApptName" placeholder="Example: Jamie Rivera" autocomplete="off">
@@ -353,6 +326,10 @@
             <div class="form-group">
                 <label for="techApptContact">Contact Number</label>
                 <input type="tel" id="techApptContact" placeholder="Example: (516) 555-0123" autocomplete="off">
+            </div>
+            <div class="form-group">
+                <label for="techApptEmail">Email (optional, for repair updates)</label>
+                <input type="email" id="techApptEmail" placeholder="Example: jrivera@school.edu" autocomplete="off">
             </div>
             <div class="form-group">
                 <label for="techApptClass">Class Name</label>
@@ -366,6 +343,10 @@
                 <label for="techApptRoom">Room Number</label>
                 <input type="text" id="techApptRoom" placeholder="Example: B112" autocomplete="off">
             </div>
+            </div>
+        </section>
+        <section class="ticket-page" data-page="1" hidden>
+            <div class="form-row">
             <div class="form-group">
                 <label for="techApptDevice">Device Type</label>
                 <select id="techApptDevice">
@@ -400,23 +381,44 @@
                 </div>
                 <small style="color: var(--ink-soft);">Hidden while you type. Deleted automatically when the repair is completed.</small>
             </div>
-        </div>
-        <div class="form-group">
-            <label for="techApptIssue">Problem Description</label>
-            <textarea id="techApptIssue" rows="3" placeholder="Example: Screen is cracked in the top left corner and flickers when opened."></textarea>
-        </div>
-        <div class="form-group">
-            <label for="techApptEmail">Customer Email (optional, not on the paper form)</label>
-            <input type="email" id="techApptEmail" placeholder="Example: jrivera@school.edu" autocomplete="off">
-        </div>
-        <div class="form-group" id="techTicketCrew">
-            <label>Receiving Tech</label>
-            <p id="techReceiving" style="font-weight:600; margin-bottom:0.5rem;"></p>
-            <label>Working with (optional)</label>
-            <div id="techPartnerPicker" style="display:flex; flex-wrap:wrap; gap:6px;"></div>
-        </div>
+            </div>
+        </section>
+        <section class="ticket-page" data-page="2" hidden>
+            <div class="form-group">
+                <label for="techApptIssue">What's going wrong?</label>
+                <textarea id="techApptIssue" rows="3" placeholder="Example: Screen is cracked in the top left corner and flickers when opened."></textarea>
+            </div>
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="techApptWhen">When did it start? (optional)</label>
+                    <input type="text" id="techApptWhen" placeholder="Example: Last Tuesday" autocomplete="off">
+                </div>
+                <div class="form-group">
+                    <label for="techApptBefore">Did anything happen right before? (optional)</label>
+                    <input type="text" id="techApptBefore" placeholder="Example: Dropped it, a spill, an update" autocomplete="off">
+                </div>
+                <div class="form-group">
+                    <label for="techApptTried">What have you tried already? (optional)</label>
+                    <input type="text" id="techApptTried" placeholder="Example: Restarted it" autocomplete="off">
+                </div>
+                <div class="form-group">
+                    <label for="techApptCosmetic">Scratches, dents or other marks? (optional)</label>
+                    <input type="text" id="techApptCosmetic" placeholder="Example: Scratch on the lid, chipped corner" autocomplete="off">
+                </div>
+            </div>
+            <div class="form-group" id="techTicketCrew">
+                <label>Receiving Tech</label>
+                <p id="techReceiving" style="font-weight:600; margin-bottom:0.5rem;"></p>
+                <label>Working with (optional)</label>
+                <div id="techPartnerPicker" style="display:flex; flex-wrap:wrap; gap:6px;"></div>
+            </div>
+        </section>
         <p class="forum-error" id="techTicketError" hidden></p>
-        <button class="btn btn-primary" id="techTicketSubmit" onclick="submitTechTicket()">Create Ticket</button>
+        <div class="ws-actions ticket-nav">
+            <button type="button" class="btn btn-outline" id="techTicketBack" onclick="showTicketPage(ticketPage - 1)">Back</button>
+            <button type="button" class="btn btn-primary" id="techTicketNext" onclick="nextTicketPage()">Next</button>
+            <button class="btn btn-primary" id="techTicketSubmit" onclick="submitTechTicket()">Create Ticket</button>
+        </div>
     </div>
 </div>
 
