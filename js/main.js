@@ -2600,46 +2600,63 @@ async function renderDocxPages(blobs, container, pageClass) {
         container.append(page);
         await docx.renderAsync(blob, page, null, { inWrapper: false, ignoreLastRenderedPageBreak: true });
         if (pageClass) page.querySelectorAll('section.docx').forEach(s => s.classList.add(pageClass));
-        // A header picture placed above the page edge (the Hours sheet's logo)
+        // The forms are set in Times New Roman. A computer without it would use a
+        // much wider font and push the filled-in lines around, so fall back to
+        // Tinos (same letter widths, loaded in staff.html).
+        page.querySelectorAll('style').forEach(s => {
+            s.textContent = s.textContent.replaceAll("'Times New Roman'", "'Times New Roman', Tinos, serif");
+        });
+        // A header picture placed above the page edge (a form's logo)
         // gets cut off here, though Word shows it whole: move it down onto the page.
         page.querySelectorAll('section.docx img').forEach(img => {
             const above = img.closest('section').getBoundingClientRect().top - img.getBoundingClientRect().top + 4; // 4px gap
             if (above > 0) img.style.top = `calc(${img.style.top || '0px'} + ${above / (img.getBoundingClientRect().height / img.offsetHeight)}px)`;
         });
     }
+    await document.fonts.ready; // measure the filled lines in the font that prints
     fitFilledValues(container);
     fitPaperPreview();
 }
 
 const PRINT_BUTTON = '<button class="btn btn-primary" onclick="printPaperPreview()">Print</button>';
 
-// The WBL Hours sheets (the school's .docx, filled in the browser).
+// The WBL Hours sheets: a picture of the school's blank form with the
+// values written on top of its lines, so nothing on the form can move.
 async function previewHoursSheets(apptId, kind) {
-    const blobs = await buildHoursSheets(apptId, kind);
-    if (!blobs) return;
+    const pages = await buildHoursSheets(apptId, kind);
+    if (!pages) return;
 
     const label = kind === 'creation' ? 'Ticket Creation' : 'Repair Work';
     const note = kind === 'creation'
         ? 'Credits 30 minutes to the students on the ticket when it was created.'
         : 'Each logged session fills a date line. A new team or a sixth session starts another sheet.';
     const sheets = openPaperPreview(`Hours: ${label} · Ticket #${apptId}`, note, PRINT_BUTTON);
-    await renderDocxPages(blobs, sheets);
-}
-
-// The school's own WBL Hours .docx with each blank's underscores swapped
-// for {{KEY.i:n}} (see scripts/make-hours-template.py). A filled blank keeps
-// all its underscores (as a marked field, see fitFilledValues) so the rest of
-// the line stays put; an unfilled blank just gets its underscores back.
-const HOURS_TEMPLATE = 'forms/wbl-hours-template.docx';
-
-function fillHoursTemplate(xml, values) {
-    const blank = {};
-    for (const [, key, , n] of xml.matchAll(/\{\{(\w+)\.(\d+):(\d+)\}\}/g)) blank[key] = (blank[key] || 0) + +n;
-    return xml.replace(/\{\{(\w+)\.(\d+):(\d+)\}\}/g, (_, key, i, n) => {
-        if (!values[key]) return '_'.repeat(n);
-        return i === '0' ? markField(values[key], '_'.repeat(blank[key])) : '';
+    sheets.innerHTML = pages.map(values => `<div><section class="docx hours-form"><img src="forms/wbl-hours.png" alt="">${
+        Object.entries(values).filter(([key, v]) => v && HOURS_LINES[key]).map(([key, v]) => {
+            const [x1, x2, y, size = 12] = HOURS_LINES[key];
+            return `<span style="left:${x1}in; width:${x2 - x1}in; top:${y}in; font-size:${size}pt;">${escapeHtml(v)}</span>`;
+        }).join('')}</section></div>`).join('');
+    await document.fonts.ready;
+    // A value too long for its line shrinks until it fits.
+    sheets.querySelectorAll('.hours-form span').forEach(span => {
+        for (let pt = parseFloat(span.style.fontSize); span.scrollWidth > span.clientWidth && pt > 6; pt -= .5) span.style.fontSize = `${pt}pt`;
     });
+    fitPaperPreview();
 }
+
+// Where each blank line is on forms/wbl-hours.png, in inches from the top
+// left: [start, end, line height, font size in pt (12 if left out)].
+// The picture is the school's blank WBL Hours form saved as a PDF by Word,
+// at 200 dpi; the lines were measured from it.
+const HOURS_LINES = {
+    DEVICE: [3.59, 7.2, 3.005, 20],
+    AM: [2.155, 2.745, 4.945], PM: [3.19, 3.86, 4.945],
+    NAME1: [2.62, 5.125, 5.52], NAME2: [5.33, 7.835, 5.52],
+    NAME3: [2.625, 5.125, 5.9], NAME4: [5.33, 7.835, 5.9],
+    NAME5: [2.625, 5.125, 6.285], NAME6: [5.29, 7.875, 6.285],
+    ...Object.fromEntries([[1.52, 6.86], [1.555, 7.435], [1.715, 8.01], [1.62, 8.585], [1.55, 9.16]].flatMap(([x, y], i) => [
+        [`DATE${i + 1}`, [x, 3.12, y]], [`START${i + 1}`, [4.445, 5.535, y]], [`END${i + 1}`, [6.57, 7.66, y]]]))
+};
 
 // A filled value travels through the .docx between invisible markers:
 // ⁠ blank ⁡ value ⁠. fitFilledValues finds them once the form
@@ -2727,20 +2744,7 @@ async function buildHoursSheets(apptId, kind) {
     const sheets = teams.flatMap(t => Array.from({ length: Math.ceil(t.sessions.length / 5) },
         (_, i) => ({ ...t, sessions: t.sessions.slice(i * 5, i * 5 + 5) })));
 
-    const response = await fetch(HOURS_TEMPLATE);
-    if (!response.ok) { alert('Could not load the Hours sheet template.'); return; }
-    const zip = await JSZip.loadAsync(await response.arrayBuffer());
-    // The teacher's name and the device line print regular, not bold (labels stay bold).
-    const xml = (await zip.file('word/document.xml').async('string'))
-        .replaceAll('<w:rPr><w:b/><w:bCs/><w:sz w:val="40"/><w:szCs w:val="40"/><w:u w:val="single"/></w:rPr>',
-            '<w:rPr><w:sz w:val="40"/><w:szCs w:val="40"/><w:u w:val="single"/></w:rPr>');
-    // The preview skips text inside a content control, which drops the header's
-    // "Department of Regional Schools..." and leaves the logo out of place: unwrap it.
-    const header = await zip.file('word/header1.xml').async('string');
-    zip.file('word/header1.xml', header.replace(/<w:sdt>.*?<w:sdtContent>|<\/w:sdtContent><\/w:sdt>/gs, ''));
-    const blobs = [];
-
-    for (const sheet of sheets) {
+    return sheets.map(sheet => {
         // The ticket number only goes on the creation sheet; repair sheets name the device.
         const values = { DEVICE: kind === 'creation' ? `Ticket #${appt.id}` : appt.make_model || appt.device, AM: sheet.classes.has('AM') ? '✔' : '', PM: sheet.classes.has('PM') ? '✔' : '' };
         // ponytail: the form has 6 name lines; a 7th student on one team is left off
@@ -2751,10 +2755,8 @@ async function buildHoursSheets(apptId, kind) {
             values[`END${j + 1}`] = s.end;
         });
 
-        zip.file('word/document.xml', fillHoursTemplate(xml, values));
-        blobs.push(await zip.generateAsync({ type: 'blob' }));
-    }
-    return blobs;
+        return values;
+    });
 }
 
 function printPaperPreview() {

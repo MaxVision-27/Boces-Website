@@ -1,6 +1,11 @@
 [
   {
     "date": "2026-12-15",
+    "title": "Hours sheet looks the same everywhere",
+    "text": "The Hours sheet is now a picture of the school's form with your names, dates and times written on its lines, so it looks and prints the same on every computer."
+  },
+  {
+    "date": "2026-12-15",
     "title": "New Ticket step 4",
     "text": "New Ticket has a fourth step, Techs, with the Receiving Tech and who you're working with. Create Ticket is on that step."
   },
