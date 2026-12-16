@@ -1,6 +1,11 @@
 [
   {
     "date": "2026-12-15",
+    "title": "Parent signature on the Help Desk Ticket",
+    "text": "Both pages of the Help Desk Ticket have a Parent Signature line under the Customer Signature. The parent writes the date next to theirs."
+  },
+  {
+    "date": "2026-12-15",
     "title": "Hours sheets look like the school's form",
     "text": "The Hours sheets show the whole BOCES logo and the Department of Regional Schools title again. Names start at the beginning of their lines, the device or ticket number prints full size, and the teacher and device lines aren't bold."
   },

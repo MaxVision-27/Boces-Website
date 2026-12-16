@@ -5,6 +5,7 @@ Two fixes so the page renders the same in a browser (docx-preview) as in
 Word: the consent checkboxes use a character only Word draws as a box, so
 they become a standard box (☐), and the header's content control is
 unwrapped (docx-preview skips them), keeping its text and formatting.
+A Parent Signature line goes under each Customer Signature line.
 Nothing else changes. Rerun when the school's form changes:
 
     python3 scripts/make-help-desk-template.py "BLANK Help Desk Ticket.docx"
@@ -66,6 +67,16 @@ with zipfile.ZipFile(SOURCE) as src:
         return p
 
     xml = re.sub(r'<w:p[ >].*?</w:p>', repl, xml, flags=re.S).replace(WORD_ONLY_BOX, '☐')
+    # A Parent Signature line under each Customer Signature line (the date is
+    # left blank for the parent to write in).
+    xml = re.sub(r'<w:p[ >](?:(?!</w:p>).)*?Customer (?:</w:t></w:r>.*?)?Signature.*?</w:p>',
+                 lambda m: m.group(0) + re.sub(r' w14:(?:paraId|textId)="\w+"', '', m.group(0))
+                     .replace('>Customer <', '>Parent <').replace('>Customer Signature<', '>Parent Signature<')
+                     .replace(' {{DATE}}', ' ____________')
+                     # room above it to sign (12 pt, even between list paragraphs)
+                     .replace('<w:pPr><w:pStyle w:val="ListParagraph"/>', '<w:pPr><w:pStyle w:val="ListParagraph"/><w:spacing w:before="240"/><w:contextualSpacing w:val="0"/>')
+                     .replace('<w:pPr><w:rPr>', '<w:pPr><w:spacing w:before="240"/><w:rPr>'),
+                 xml, flags=re.S)
     with zipfile.ZipFile(OUT, 'w', zipfile.ZIP_DEFLATED) as out:
         for item in src.infolist():
             if item.filename == 'word/document.xml':
