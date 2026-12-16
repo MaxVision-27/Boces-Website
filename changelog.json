@@ -1,6 +1,11 @@
 [
   {
     "date": "2026-12-15",
+    "title": "Help Desk Ticket looks the same everywhere",
+    "text": "The Help Desk Ticket is now a picture of the school's form with the ticket's details written on its lines, so it looks and prints the same on every computer."
+  },
+  {
+    "date": "2026-12-15",
     "title": "Hours sheet looks the same everywhere",
     "text": "The Hours sheet is now a picture of the school's form with your names, dates and times written on its lines, so it looks and prints the same on every computer."
   },

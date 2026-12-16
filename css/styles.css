@@ -1237,26 +1237,26 @@ body {
     box-shadow: var(--shadow-sm);
 }
 
-.paper-sheets section.docx {
+.paper-sheets .form-page {
     background: white;
     box-shadow: var(--shadow-sm);
 }
 
-/* WBL Hours sheet: the blank form as a picture (an <img>, so it prints even
+/* Paper forms (Hours sheet, Help Desk Ticket): the blank form as a picture (an <img>, so it prints even
    with backgrounds off), each value sitting just above its line. */
-.hours-form {
+.form-page {
     position: relative;
     width: 8.5in;
     height: 11in;
 }
 
-.hours-form img {
+.form-page img {
     display: block;
     width: 100%;
     height: 100%;
 }
 
-.hours-form span {
+.form-page span {
     position: absolute;
     /* the text's baseline sits .04in above the line, whatever its size */
     transform: translateY(calc(-100% + .23em - .04in));
@@ -1266,6 +1266,11 @@ body {
     line-height: 1.15;
     color: black;
     font-family: "Times New Roman", Tinos, serif;
+}
+
+.form-page span.wrap {
+    transform: none;
+    white-space: normal;
 }
 
 /* =========================================================
@@ -2571,19 +2576,6 @@ summary:focus-visible {
 
 .pick-chip[hidden] {
     display: none;
-}
-
-/* Help Desk Ticket: each page fits one sheet. Nothing is removed and no
-   text changes size: the lines lose the form's 10 pt gap after each
-   paragraph (the blank lines stay), and the footer's small print gets line
-   spacing for its own size (the browser spaced it like 12 pt text). */
-section.docx.help-desk article p {
-    margin-bottom: 0 !important;
-}
-
-section.docx.help-desk footer p {
-    font-size: 8px !important; /* only the line height; each run keeps its own size */
-    line-height: 1.15 !important;
 }
 
 #createdDoneBtn:disabled {
@@ -3932,20 +3924,20 @@ section.docx.help-desk footer p {
         break-after: auto;
     }
 
-    /* The school's Word forms (docx-preview) carry their own page margins */
+    /* The school's forms are full-page pictures with their own margins */
     @page wordform {
         size: letter;
         margin: 0;
     }
 
-    #printArea section.docx {
+    #printArea .form-page {
         page: wordform;
         margin: 0 !important;
         box-shadow: none !important;
         break-after: page;
     }
 
-    #printArea > div:last-child section.docx:last-child {
+    #printArea > div:last-child .form-page:last-child {
         break-after: auto;
     }
 }
