@@ -1,6 +1,11 @@
 [
   {
     "date": "2026-12-15",
+    "title": "Tab icons",
+    "text": "Each tab at the top of the staff page has a small icon next to its name, so you can find the one you need at a glance."
+  },
+  {
+    "date": "2026-12-15",
     "title": "AM and PM have colors",
     "text": "AM shows in amber and PM in indigo, next to your name at the top and on the classroom TV."
   },
