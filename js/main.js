@@ -548,22 +548,24 @@ function clearTicketForm() {
     showTicketPage(0);
 }
 
-// New Ticket is three short pages, so the customer watching sees a few
-// questions at a time: who they are, the device, then what's wrong.
+// New Ticket is four short pages, so the customer watching sees a few
+// questions at a time: who they are, the device, what's wrong, then the
+// techs on it. Edit Details stops at page 3 (the techs don't change there).
 // Next checks the page's required fields; the steps at the top go back.
 let ticketPage = 0;
 const TICKET_PAGE_OF = { name: 0, contact_number: 0, device_owner: 1, make_model: 1, issue: 2 };
 
 function showTicketPage(page) {
-    ticketPage = Math.max(0, Math.min(2, page));
+    const last = editingTicketId ? 2 : 3;
+    ticketPage = Math.max(0, Math.min(last, page));
     document.querySelectorAll('#techTicketModal .ticket-page').forEach(p => p.hidden = Number(p.dataset.page) !== ticketPage);
     document.querySelectorAll('#techTicketModal .ticket-progress button').forEach((b, i) => {
         b.toggleAttribute('aria-current', i === ticketPage);
         b.classList.toggle('done', i < ticketPage);
     });
     document.getElementById('techTicketBack').hidden = ticketPage === 0;
-    document.getElementById('techTicketNext').hidden = ticketPage === 2;
-    document.getElementById('techTicketSubmit').hidden = ticketPage !== 2;
+    document.getElementById('techTicketNext').hidden = ticketPage === last;
+    document.getElementById('techTicketSubmit').hidden = ticketPage !== last;
     document.getElementById('techTicketError').hidden = true;
     document.querySelector(`#techTicketModal .ticket-page[data-page="${ticketPage}"] :is(input, select, textarea)`)?.focus({ preventScroll: true });
 }
@@ -582,7 +584,7 @@ function setTicketFormMode(apptId) {
     editingTicketId = apptId;
     document.getElementById('techTicketTitle').textContent = apptId ? `Edit Ticket #${apptId}` : 'New Ticket';
     document.getElementById('techTicketIntro').hidden = !!apptId;
-    document.getElementById('techTicketCrew').hidden = !!apptId;
+    document.getElementById('techTicketCrewStep').hidden = !!apptId;
     document.getElementById('techTicketSubmit').textContent = apptId ? 'Save Changes' : 'Create Ticket';
     showTicketPage(0);
     document.getElementById('techTicketFrom').hidden = true;

@@ -7,8 +7,8 @@
     <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js" integrity="sha384-+mbV2IY1Zk/X1p/nWllGySJSUN8uMs+gUAN10Or95UBH0fpj6GfKgPmgC5EXieXG" crossorigin="anonymous" defer></script>
     <script src="https://cdn.jsdelivr.net/npm/docx-preview@0.4.1/dist/docx-preview.min.js" integrity="sha384-DifWB1GSGsQgwTegPEbGdEMnGZpmfhUsx9A3WuHv+rfQVCFXMhawW/v4AZcP1FzL" crossorigin="anonymous" defer></script>
     <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js" integrity="sha384-8FWZA6BGMXhsfO+BLtrJK0We6gg5o1JyO8xQm6peWDEUs17ACA5ziE/NIAkl9z2k" crossorigin="anonymous" defer></script>
-    <script src="js/main.js?v=99" defer></script>
-    <script src="js/guide.js?v=34" defer></script>
+    <script src="js/main.js?v=100" defer></script>
+    <script src="js/guide.js?v=35" defer></script>
 
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="robots" content="noindex">
@@ -316,6 +316,7 @@
             <li><button type="button" onclick="showTicketPage(0)">1. Customer</button></li>
             <li><button type="button" onclick="showTicketPage(1)">2. Device</button></li>
             <li><button type="button" onclick="showTicketPage(2)">3. What's wrong</button></li>
+            <li id="techTicketCrewStep"><button type="button" onclick="showTicketPage(3)">4. Techs</button></li>
         </ol>
         <section class="ticket-page" data-page="0">
             <div class="form-row">
@@ -406,6 +407,8 @@
                     <input type="text" id="techApptCosmetic" placeholder="Example: Scratch on the lid, chipped corner" autocomplete="off">
                 </div>
             </div>
+        </section>
+        <section class="ticket-page" data-page="3" hidden>
             <div class="form-group" id="techTicketCrew">
                 <label>Receiving Tech</label>
                 <p id="techReceiving" style="font-weight:600; margin-bottom:0.5rem;"></p>

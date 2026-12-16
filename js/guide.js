@@ -235,13 +235,13 @@ const TECH_STEPS = [
     {
         title: 'Who is working with you?',
         text: 'Tick anyone helping on this repair. Everyone ticked gets 30 minutes of Ticket Creation hours.',
-        setup: fillTicketPage(2),
+        setup: fillTicketPage(3),
         target: () => $g('#techPartnerPicker'),
     },
     {
         title: 'The whole New Ticket form',
-        text: "That's a new ticket: the customer, their device, and what's wrong. The steps at the top go back to a page. Next, create it.",
-        setup: fillTicketPage(2),
+        text: "That's a new ticket: the customer, their device, what's wrong, and the techs on it. The steps at the top go back to a page. Next, create it.",
+        setup: fillTicketPage(3),
         target: () => $g('#techTicketModal .modal-content'),
         section: true,
     },
