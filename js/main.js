@@ -2875,10 +2875,10 @@ window.onclick = function(event) {
     if (event.target.classList.contains('modal')) closeModal(event.target.id);
 }
 
-// NOTICES: the site's own stand-ins for alert() and confirm(), in the
-// site's look, on both pages. OK (or the action button) unlocks after
-// 2 seconds so people read the message first; Cancel works right away.
-// Messages wait their turn. The box is built the first time it's needed.
+// QUESTIONS: the site's own stand-in for confirm(), in the site's look, on
+// both pages. The action button unlocks after 2 seconds so people read the
+// question first; Cancel works right away. Questions wait their turn. The
+// box is built the first time it's needed. (alert() is a sliding note below.)
 let noticeAnswer = null;
 let noticeQueue = Promise.resolve();
 
@@ -2940,13 +2940,36 @@ function showNotice(message, { ok = 'OK', cancel = false } = {}) {
     }));
 }
 
-// The same message waiting or showing isn't added again.
+// NOTES: alert() slides a note in from the right without stopping the page.
+// The grey bar along its bottom runs down (longer messages get longer; it
+// pauses while the mouse is on the note), then the note slides back out;
+// the × closes it sooner. A message already showing isn't added again.
 const noticePending = new Set();
 window.alert = message => {
     message = String(message);
     if (noticePending.has(message)) return;
     noticePending.add(message);
-    showNotice(message).then(() => noticePending.delete(message));
+    let stack = document.getElementById('toastStack');
+    if (!stack) {
+        stack = Object.assign(document.createElement('div'), { id: 'toastStack' });
+        stack.setAttribute('aria-live', 'polite');
+        document.body.append(stack);
+    }
+    const toast = Object.assign(document.createElement('div'), { className: 'toast' });
+    toast.setAttribute('role', 'status');
+    toast.innerHTML = '<button type="button" class="toast-close" aria-label="Close">×</button><p></p><span class="toast-bar"></span>';
+    toast.querySelector('p').textContent = message;
+    const bar = toast.querySelector('.toast-bar');
+    bar.style.animationDuration = `${Math.max(4, message.length / 15)}s`;
+    const close = () => {
+        if (toast.classList.contains('leaving')) return;
+        noticePending.delete(message);
+        toast.classList.add('leaving');
+        toast.addEventListener('animationend', e => e.target === toast && toast.remove());
+    };
+    toast.querySelector('.toast-close').onclick = close;
+    bar.addEventListener('animationend', close);
+    stack.append(toast);
 };
 // A function (not const) so the Workflow Guide can answer it itself.
 function confirmAction(message, ok = 'OK') {
