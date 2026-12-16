@@ -1,6 +1,11 @@
 [
   {
     "date": "2026-12-15",
+    "title": "Heads-up for new updates",
+    "text": "When you sign in and there are updates you haven't opened, a message says \"There are new, unchecked updates\". Open Updates to read them."
+  },
+  {
+    "date": "2026-12-15",
     "title": "Error messages are red",
     "text": "Messages that something went wrong show in red with a red ! in front. Other messages, like Saved, stay in plain text. Message boxes have square corners now."
   },

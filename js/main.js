@@ -3084,11 +3084,16 @@ async function loadUpdateLog() {
 
 const visibleUpdates = log => log.filter(u => !u.admin || currentRole === 'admin');
 
+let updatesNoted = false; // the note shows once per sign-in (logging out reloads the page)
+
 async function markNewUpdates() {
     const newest = visibleUpdates(await loadUpdateLog())[0]?.date || '';
     let seen = '';
     try { seen = localStorage.getItem(UPDATES_SEEN_KEY) || ''; } catch { /* private mode */ }
-    document.querySelectorAll('.update-dot').forEach(dot => dot.hidden = !newest || newest <= seen);
+    const unseen = !!newest && newest > seen;
+    document.querySelectorAll('.update-dot').forEach(dot => dot.hidden = !unseen);
+    if (unseen && !updatesNoted) alert('There are new, unchecked updates', 'info');
+    updatesNoted = true;
 }
 
 // One day at a time, newest first: it opens on the latest day that had
