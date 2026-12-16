@@ -1,6 +1,12 @@
 [
   {
     "date": "2026-12-15",
+    "title": "Full names on paperwork",
+    "text": "The Hours sheets, Help Desk Ticket and Service Log print each student's full name. Working with and the rest of the site still show the short name, like Justin J. Set a student's full name with Rename in Manage Students.",
+    "admin": true
+  },
+  {
+    "date": "2026-12-15",
     "title": "Grade finished repairs",
     "text": "When you mark a repair Picked up, give it one grade (0 to 100) and a note. Everyone on the ticket gets the same grade. Tickets that still need a grade show first in the Ticket Pool, and Home tells you how many.",
     "admin": true
