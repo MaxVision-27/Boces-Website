@@ -2414,6 +2414,86 @@ summary:focus-visible {
     cursor: not-allowed;
 }
 
+/* Notes (alert): slide in from the right, a grey bar runs down along the
+   bottom, then they slide back out. × at the top left closes one sooner. */
+#toastStack {
+    position: fixed;
+    top: 1rem;
+    right: 1rem;
+    z-index: 3000;
+    display: flex;
+    flex-direction: column;
+    gap: .5rem;
+    width: min(360px, calc(100vw - 2rem));
+    pointer-events: none;
+}
+
+.toast {
+    position: relative;
+    overflow: hidden;
+    pointer-events: auto;
+    background: var(--surface);
+    color: var(--ink);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, .18);
+    padding: .85rem 1rem 1.1rem 2.6rem;
+    animation: toast-in .3s ease-out;
+}
+
+.toast.leaving {
+    animation: toast-out .25s ease-in forwards;
+}
+
+.toast p {
+    margin: 0;
+    line-height: 1.45;
+    white-space: pre-line;
+}
+
+.toast-close {
+    position: absolute;
+    top: .45rem;
+    left: .45rem;
+    width: 28px;
+    height: 28px;
+    border: 0;
+    border-radius: 6px;
+    background: none;
+    color: var(--ink-soft);
+    font-size: 1.3rem;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.toast-close:hover {
+    background: var(--surface-sunken);
+    color: var(--ink);
+}
+
+.toast-bar {
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    width: 100%;
+    height: 4px;
+    background: #9aa3b2;
+    transform-origin: left;
+    animation: toast-time 5s linear forwards;
+}
+
+.toast:hover .toast-bar {
+    animation-play-state: paused;
+}
+
+@keyframes toast-in { from { transform: translateX(calc(100% + 1rem)); } }
+@keyframes toast-out { to { transform: translateX(calc(100% + 1rem)); } }
+@keyframes toast-time { to { transform: scaleX(0); } }
+
+@media (prefers-reduced-motion: reduce) {
+    .toast, .toast.leaving { animation-duration: 1ms; } /* no slide; the bar still runs */
+}
+
 /* Help Desk Ticket: each page fits one sheet. Nothing is removed and no
    text changes size: the lines lose the form's 10 pt gap after each
    paragraph (the blank lines stay), and the footer's small print gets line

@@ -1,6 +1,11 @@
 [
   {
     "date": "2026-12-15",
+    "title": "Messages slide in from the side",
+    "text": "Messages like \"Login failed\" slide in at the top right instead of covering the page, so you can keep working. A grey bar along the bottom runs down, then the message slides away. Press × to close it sooner. Questions like \"Delete this ticket?\" still wait for your answer."
+  },
+  {
+    "date": "2026-12-15",
     "title": "Parent signature on the Help Desk Ticket",
     "text": "Both pages of the Help Desk Ticket have a Parent Signature line under the Customer Signature. The parent writes the date next to theirs."
   },
