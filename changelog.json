@@ -1,6 +1,18 @@
 [
   {
     "date": "2026-12-15",
+    "title": "Class Check by status",
+    "text": "Class Check splits the open tickets into sections by status, with a divider and a count at the top of each section.",
+    "admin": true
+  },
+  {
+    "date": "2026-12-15",
+    "title": "Add a student by full name",
+    "text": "Add a student account asks for the student's full name only. The site makes the short name for tickets (Steven Tarco Cabrera shows as Steven T.) and prints the full name on paperwork.",
+    "admin": true
+  },
+  {
+    "date": "2026-12-15",
     "title": "Heads-up for new updates",
     "text": "When you sign in and there are updates you haven't opened, a message says \"There are new, unchecked updates\". Open Updates to read them."
   },
