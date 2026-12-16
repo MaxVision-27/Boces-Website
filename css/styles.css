@@ -70,6 +70,7 @@
     --danger-ink: #ff8a80;
         --shadow-sm: 0 2px 10px rgba(0, 0, 0, .35);
         --shadow-md: 0 14px 34px rgba(0, 0, 0, .45);
+    --shadow-lg: 0 26px 60px rgba(0, 0, 0, .55);
     }
 }
 
@@ -92,53 +93,7 @@
     --danger-ink: #ff8a80;
     --shadow-sm: 0 2px 10px rgba(0, 0, 0, .35);
     --shadow-md: 0 14px 34px rgba(0, 0, 0, .45);
-}
-
-/* Staff color themes (data-theme on <html>) */
-:root[data-theme="ocean"] { --t-950: #001c22; --t-900: #003a45; --t-800: #00505e; --t-700: #006d7f; --t-500: #2fb3c7; }
-:root[data-theme="forest"] { --t-950: #071a10; --t-900: #0f3a24; --t-800: #155030; --t-700: #1f6b40; --t-500: #4fbf7d; }
-:root[data-theme="sunset"] { --t-950: #2a0d05; --t-900: #6b2310; --t-800: #8a3114; --t-700: #b8461d; --t-500: #f08a4b; }
-:root[data-theme="grape"] { --t-950: #170a24; --t-900: #36175a; --t-800: #482076; --t-700: #5f2c9b; --t-500: #a77be0; }
-:root[data-theme="crimson"] { --t-950: #24050a; --t-900: #5c0f1c; --t-800: #7a1626; --t-700: #a3203a; --t-500: #ef6b7f; }
-:root[data-theme="rose"] { --t-950: #2a0a1a; --t-900: #6b1d45; --t-800: #86265a; --t-700: #b03478; --t-500: #f07ab5; }
-:root[data-theme="midnight"] { --t-950: #0b0c24; --t-900: #1e1f5e; --t-800: #282a7a; --t-700: #3a3da6; --t-500: #8b8ff0; }
-:root[data-theme="mint"] { --t-950: #04201a; --t-900: #0c4a3d; --t-800: #116150; --t-700: #198069; --t-500: #4fd1b0; }
-:root[data-theme="coffee"] { --t-950: #1e130c; --t-900: #4a2f1d; --t-800: #5e3c25; --t-700: #7c5134; --t-500: #c9946a; }
-:root[data-theme="slate"] { --t-950: #111418; --t-900: #2b323b; --t-800: #39424e; --t-700: #4f5b6b; --t-500: #a3b0c2; }
-
-/* Staff backgrounds, built from the theme color. Each is a variable so the
-   Appearance popup can show the same thing as a little preview. */
-:root {
-    --tint: color-mix(in srgb, var(--t-500) 30%, transparent);
-    --tint-soft: color-mix(in srgb, var(--t-500) 14%, transparent);
-    --bg-plain: var(--surface-sunken);
-    --bg-gradient: linear-gradient(160deg, color-mix(in srgb, var(--t-500) 22%, var(--surface-sunken)), var(--surface-sunken) 55%);
-    --bg-pattern: radial-gradient(var(--tint) 1.2px, transparent 1.6px) 0 0 / 22px 22px, var(--surface-sunken);
-    --bg-grid:
-        linear-gradient(var(--tint-soft) 1px, transparent 1px) 0 0 / 24px 24px,
-        linear-gradient(90deg, var(--tint-soft) 1px, transparent 1px) 0 0 / 24px 24px,
-        var(--surface-sunken);
-    --bg-stripes: repeating-linear-gradient(135deg, var(--tint-soft) 0 12px, transparent 12px 28px), var(--surface-sunken);
-    --bg-circuit:
-        radial-gradient(circle, var(--tint) 2.5px, transparent 3px) 0 0 / 48px 48px,
-        linear-gradient(var(--tint-soft) 1.5px, transparent 1.5px) 0 0 / 48px 48px,
-        linear-gradient(90deg, var(--tint-soft) 1.5px, transparent 1.5px) 0 0 / 48px 48px,
-        var(--surface-sunken);
-    --bg-aurora:
-        radial-gradient(ellipse at 15% 0%, color-mix(in srgb, var(--t-500) 35%, transparent), transparent 55%),
-        radial-gradient(ellipse at 90% 20%, rgba(255, 215, 0, .16), transparent 50%),
-        radial-gradient(ellipse at 50% 100%, rgba(34, 211, 238, .14), transparent 55%),
-        var(--surface-sunken);
-    --bg-bubbles:
-        radial-gradient(circle at 20% 30%, var(--tint-soft) 0 18px, transparent 19px) 0 0 / 140px 140px,
-        radial-gradient(circle at 70% 70%, var(--tint) 0 7px, transparent 8px) 0 0 / 140px 140px,
-        radial-gradient(circle at 80% 15%, var(--tint-soft) 0 30px, transparent 31px) 0 0 / 220px 220px,
-        var(--surface-sunken);
-    --bg-stars:
-        radial-gradient(circle at 15% 25%, var(--tint) 1px, transparent 1.6px) 0 0 / 90px 90px,
-        radial-gradient(circle at 60% 70%, rgba(255, 215, 0, .55) 1.2px, transparent 1.8px) 0 0 / 130px 130px,
-        radial-gradient(circle at 85% 10%, var(--tint) .9px, transparent 1.4px) 0 0 / 70px 70px,
-        linear-gradient(180deg, color-mix(in srgb, var(--t-950) 55%, var(--surface-sunken)), var(--surface-sunken));
+    --shadow-lg: 0 26px 60px rgba(0, 0, 0, .55);
 }
 
 /* Paper stays paper: previews and printing are always light */
@@ -336,7 +291,7 @@ body {
    ========================================================= */
 .modal-content .btn-primary,
 .staff-view .btn-primary,
-.staff-actions .btn-primary {
+.staff-bar .btn-primary {
     background: var(--navy-900);
     color: white;
     border: 1.5px solid var(--navy-900);
@@ -389,7 +344,7 @@ body {
 
 .modal-content .btn:hover,
 .staff-view .btn:hover,
-.staff-actions .btn:hover {
+.staff-bar .btn:hover {
     transform: none;
     box-shadow: var(--shadow-sm);
 }
@@ -675,13 +630,9 @@ body {
     border-radius: var(--radius-pill);
     font-weight: 700;
     font-size: .85rem;
-    box-shadow: var(--shadow-sm);
-    transition: transform .2s ease, box-shadow .2s ease;
-}
-
-.role-indicator:hover {
-    transform: translateY(-1px);
-    box-shadow: 0 4px 16px rgba(0, 0, 0, .25);
+    color: white;
+    background: rgba(255, 255, 255, .12);
+    border: 1px solid rgba(255, 255, 255, .25);
 }
 
 /* =========================================================
@@ -796,45 +747,6 @@ body {
     background: var(--surface);
 }
 
-/* =========================================================
-   STAFF ACTIONS — the buttons in the Tech Tools / Admin Panel header
-   ========================================================= */
-
-.staff-actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: .5rem;
-}
-
-.staff-actions .btn {
-    padding: .7rem 1.2rem;
-    font-size: .95rem;
-    text-align: left;
-}
-
-/* Tool buttons: each its own shade of navy. Hovering sweeps a yellow
-   gradient in from the right over half the button, fading to transparent
-   at its far end, leaving the white text on navy. */
-.staff-actions .btn.btn {
-    color: white;
-    border: 1.5px solid rgba(255, 255, 255, .08);
-    background-image: linear-gradient(to left, #ffd700, rgba(255, 215, 0, 0));
-    background-repeat: no-repeat;
-    background-position: right center;
-    background-size: 0% 100%;
-    transition: background-size .35s ease, box-shadow .2s ease;
-}
-
-.staff-actions .btn:nth-of-type(1) { background-color: var(--navy-900); }
-.staff-actions .btn:nth-of-type(2) { background-color: color-mix(in srgb, var(--navy-900) 85%, white); }
-.staff-actions .btn:nth-of-type(3) { background-color: color-mix(in srgb, var(--navy-900) 72%, white); }
-
-.staff-actions .btn.btn:hover,
-.staff-actions .btn.btn:focus-visible {
-    background-size: 50% 100%;
-    color: white;
-}
-
 /* Marks a customer who has more than one ticket */
 .dup-badge {
     display: inline-block;
@@ -904,24 +816,6 @@ body {
     gap: .8rem;
 }
 
-.btn-nav-login {
-    text-decoration: none;
-    background: rgba(255, 255, 255, .12);
-    color: white;
-    border: 1px solid rgba(255, 255, 255, .3);
-    padding: .45rem .9rem;
-    border-radius: var(--radius-sm);
-    font-size: .85rem;
-    cursor: pointer;
-    transition: all .3s;
-    font-weight: 600;
-}
-
-.btn-nav-login:hover {
-    background: rgba(255, 255, 255, .25);
-    border-color: rgba(255, 255, 255, .5);
-}
-
 @media (max-width: 640px) {
     .site-nav-inner {
         padding: .75rem;
@@ -934,11 +828,6 @@ body {
 
     .site-nav-links a {
         font-size: .82rem;
-        white-space: nowrap;
-    }
-
-    .btn-nav-login {
-        padding: .4rem .6rem;
         white-space: nowrap;
     }
 
@@ -2612,35 +2501,6 @@ section.docx.help-desk footer p {
     background: var(--surface-sunken);
 }
 
-/* Staff background styles (data-bg on <html>, from the Appearance popup) */
-[data-bg="gradient"] .staff-page { background: var(--bg-gradient); background-attachment: fixed; }
-[data-bg="pattern"] .staff-page { background: var(--bg-pattern); }
-[data-bg="grid"] .staff-page { background: var(--bg-grid); }
-[data-bg="stripes"] .staff-page { background: var(--bg-stripes); }
-[data-bg="circuit"] .staff-page { background: var(--bg-circuit); }
-[data-bg="aurora"] .staff-page { background: var(--bg-aurora); background-attachment: fixed; }
-[data-bg="bubbles"] .staff-page { background: var(--bg-bubbles); }
-[data-bg="stars"] .staff-page { background: var(--bg-stars); background-attachment: fixed; }
-
-/* Background choices are tiles with a preview on top */
-.look-option:has(.bg-swatch) {
-    flex-direction: column;
-    align-items: stretch;
-    gap: .3rem;
-    width: calc(33.333% - .34rem);
-    min-width: 88px;
-    padding: .35rem;
-    border-radius: 12px;
-    text-align: center;
-    font-size: .85rem;
-}
-
-.bg-swatch {
-    height: 48px;
-    border-radius: 8px;
-    border: 1px solid var(--border);
-}
-
 /* Appearance popup */
 .look-group {
     border: none;
@@ -2688,16 +2548,119 @@ section.docx.help-desk footer p {
     outline-offset: 2px;
 }
 
-.swatch {
-    width: 1.1rem;
-    height: 1.1rem;
-    border-radius: 50%;
-    border: 2px solid rgba(255, 255, 255, .6);
-    box-shadow: 0 0 0 1px rgba(0, 0, 0, .2);
-}
-
 .staff-page .site-nav {
     background: var(--navy-900);
+}
+
+/* Name menu (top right of the staff page) */
+.account-menu {
+    position: relative;
+    margin-left: auto;
+}
+
+.account-menu summary {
+    display: flex;
+    align-items: center;
+    gap: .4rem;
+    list-style: none;
+    cursor: pointer;
+    padding: .4rem .7rem;
+    border-radius: var(--radius-sm);
+    color: white;
+}
+
+.account-menu summary::-webkit-details-marker {
+    display: none;
+}
+
+.account-menu summary::after {
+    content: "";
+    width: .45rem;
+    height: .45rem;
+    border: solid currentColor;
+    border-width: 0 2px 2px 0;
+    transform: translateY(-2px) rotate(45deg);
+    transition: transform .2s var(--ease);
+}
+
+.account-menu[open] summary::after {
+    transform: translateY(2px) rotate(-135deg);
+}
+
+.account-menu summary:hover,
+.account-menu[open] summary {
+    background: rgba(255, 255, 255, .12);
+}
+
+.account-menu summary:focus-visible {
+    outline: 2px solid var(--gold-500);
+    outline-offset: 2px;
+}
+
+.account-menu .role-indicator {
+    padding: 0;
+    background: none;
+    border: 0;
+    font-size: .95rem;
+    font-weight: 600;
+}
+
+.account-menu summary .update-dot {
+    margin-left: 0;
+}
+
+.account-panel {
+    position: absolute;
+    right: 0;
+    top: calc(100% + .4rem);
+    min-width: 13rem;
+    display: grid;
+    padding: .35rem;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    box-shadow: var(--shadow-md);
+    animation: menu-in .15s var(--ease);
+}
+
+.account-panel button {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    padding: .55rem .75rem;
+    border: 0;
+    border-radius: 6px;
+    background: none;
+    color: var(--ink);
+    font: inherit;
+    font-size: .95rem;
+    text-align: left;
+    cursor: pointer;
+}
+
+.account-panel button[hidden] {
+    display: none;
+}
+
+.account-panel button:hover,
+.account-panel button:focus-visible {
+    background: var(--surface-sunken);
+    outline: none;
+}
+
+.account-panel .account-logout {
+    margin-top: .3rem;
+    border-top: 1px solid var(--border);
+    border-radius: 0 0 6px 6px;
+    padding-top: .75rem;
+}
+
+@keyframes menu-in {
+    from { opacity: 0; transform: translateY(-4px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .account-panel { animation: none; }
 }
 
 .staff-home {
@@ -2711,73 +2674,57 @@ section.docx.help-desk footer p {
     margin: 0 auto;
 }
 
-/* Staff greeting: a warm hello above Tech Tools / Admin Panel */
+/* The page title: the hello, then one line on what's waiting */
 .greeting {
-    max-width: 640px;
-    margin: 1rem auto 2.5rem;
-    text-align: center;
-    animation: greeting-in .6s var(--ease) both;
+    margin: 1.75rem 0 1.5rem;
 }
 
-.greeting-spark {
-    flex: none;
-    width: .8em;
-    height: .8em;
-    fill: var(--gold-600);
-    animation: greeting-spark 1.2s var(--ease) both;
-}
-
-.greeting h2 {
-    display: inline-flex;
-    align-items: center;
-    gap: .45em;
-    font-family: Georgia, 'Times New Roman', serif;
-    font-weight: 400;
-    font-size: clamp(1.9rem, 5vw, 2.7rem);
-    line-height: 1.15;
+.greeting h1 {
     color: var(--brand-text);
+    font-size: 1.75rem;
+    line-height: 1.2;
+    letter-spacing: -0.015em;
+    text-wrap: balance;
 }
 
 .greeting p {
     color: var(--ink-soft);
-    font-size: 1.05rem;
-    margin-top: .35rem;
+    margin-top: .3rem;
+    max-width: 65ch;
 }
 
-@keyframes greeting-in {
-    from { opacity: 0; transform: translateY(8px); }
-    to { opacity: 1; transform: none; }
-}
-
-@keyframes greeting-spark {
-    from { opacity: 0; transform: rotate(-90deg) scale(.4); }
-    to { opacity: 1; transform: none; }
-}
-
-/* The page header: "Tech Tools" / "Admin Panel", its buttons, then the tabs */
-.staff-head {
+/* Tabs on the left, New Ticket on the right, one line under both */
+.staff-bar {
     display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
     align-items: center;
+    justify-content: space-between;
     gap: 1rem;
-    margin-bottom: 1.25rem;
+    border-bottom: 2px solid var(--border);
 }
 
-.staff-head h1 {
-    color: var(--brand-text);
-    font-size: clamp(1.8rem, 4vw, 2.4rem);
-    letter-spacing: -0.02em;
+.staff-bar[hidden] {
+    display: none;
+}
+
+.staff-bar .btn-primary {
+    flex: none;
+    padding: .55rem 1rem;
+    margin-bottom: .5rem;
+}
+
+/* Phones: New Ticket gets its own full-width row above the tabs */
+@media (max-width: 600px) {
+    .staff-bar {
+        flex-direction: column-reverse;
+        align-items: stretch;
+        gap: .75rem;
+    }
 }
 
 .staff-tabs {
     display: flex;
     gap: .25rem;
-    border-bottom: 2px solid var(--border);
-}
-
-.staff-tabs[hidden] {
-    display: none;
+    min-width: 0;
 }
 
 .staff-tab {
@@ -2813,17 +2760,16 @@ section.docx.help-desk footer p {
     }
 }
 
-/* Each section is a white card under the tabs */
+/* Each section sits right on the page under the tabs: the ticket cards
+   inside it are the only boxes, so nothing is a box inside a box. */
 .staff-view {
     flex-direction: column;
-    background: var(--surface);
-    border-radius: 0 0 var(--radius-md) var(--radius-md);
-    box-shadow: var(--shadow-sm);
-    padding: 1.5rem;
+    padding-top: 1.25rem;
 }
 
-#ticketWorkspaceModal {
-    border-radius: var(--radius-md);
+.staff-view .folder-card,
+.staff-view .ws-card {
+    background: var(--surface);
 }
 
 .staff-view .ws-hint:first-child {
@@ -2864,59 +2810,785 @@ section.docx.help-desk footer p {
     flex: 1;
 }
 
-/* Ticket workspace sections that fold away (renderTicketWorkspace) */
-details.ws-card {
-    padding: 0;
+/* Open ticket: its sections are a menu on the left, the picked one shows
+   on the right (renderTicketWorkspace) */
+.ws-layout {
+    display: grid;
+    grid-template-columns: 220px minmax(0, 1fr);
+    gap: 1rem;
+    align-items: start;
+    margin-top: 1rem;
 }
 
-details.ws-card > summary {
+.ws-nav {
+    position: sticky;
+    top: 5rem;
     display: flex;
-    align-items: center;
-    gap: .75rem;
-    padding: .9rem 1.25rem;
-    cursor: pointer;
-    list-style: none;
+    flex-direction: column;
+    gap: .15rem;
 }
 
-details.ws-card > summary::-webkit-details-marker {
-    display: none;
-}
-
-details.ws-card > summary h3 {
-    margin: 0;
-}
-
-details.ws-card > summary::after {
-    content: '';
-    margin-left: auto;
-    flex: none;
-    width: .55rem;
-    height: .55rem;
-    border-right: 2px solid var(--ink-faint);
-    border-bottom: 2px solid var(--ink-faint);
-    transform: rotate(-45deg);
-    transition: transform .2s ease;
-}
-
-details.ws-card[open] > summary::after {
-    transform: rotate(45deg);
-}
-
-details.ws-card > summary:hover {
-    background: var(--surface-alt);
-}
-
-.ws-count {
-    color: var(--ink-faint);
-    font-size: .85rem;
+.ws-nav-item {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: .1rem;
+    padding: .6rem .8rem;
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: none;
+    color: var(--ink);
+    font: inherit;
     font-weight: 600;
+    text-align: left;
+    cursor: pointer;
+    transition: background-color .15s ease;
+}
+
+.ws-nav-item small {
+    color: var(--ink-faint);
+    font-size: .78rem;
+    font-weight: 400;
+    max-width: 100%;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
 }
 
-.ws-body {
-    padding: 0 1.25rem 1.25rem;
+.ws-nav-item:hover {
+    background: var(--surface);
+}
+
+.ws-nav-item:focus-visible {
+    outline: 2px solid var(--link);
+    outline-offset: 1px;
+}
+
+.ws-nav-item[aria-current] {
+    background: var(--navy-900);
+    color: white;
+}
+
+.ws-nav-item[aria-current] small {
+    color: rgba(255, 255, 255, .75);
+}
+
+.ws-pages > [hidden] {
+    display: none !important;
+}
+
+.ws-pages .ws-card {
+    margin-bottom: 0;
+}
+
+/* Phones: the menu becomes a row you can swipe, above the section */
+@media (max-width: 760px) {
+    .ws-layout {
+        grid-template-columns: 1fr;
+    }
+
+    .ws-nav {
+        position: static;
+        flex-direction: row;
+        overflow-x: auto;
+    }
+
+    .ws-nav-item {
+        flex: none;
+    }
+}
+
+/* =========================================================
+   STAFF PAGE LOOK — GitHub-style: white page, gray header with
+   the tabs in it, hairline borders, square corners, green for the
+   main action. Scoped to .staff-page, so the public site keeps its
+   own look.
+   ========================================================= */
+.staff-page {
+    --accent: #1f883d;
+    --accent-hover: #1c8139;
+    --header: #f6f8fa;
+    --navy-900: var(--accent);
+    --navy-800: var(--accent);
+    --navy-700: #0969da;
+    --brand-text: var(--ink);
+    --link: #0969da;
+    --surface: #ffffff;
+    --surface-alt: #f6f8fa;
+    --surface-sunken: #ffffff;
+    --ink: #1f2328;
+    --ink-soft: #59636e;
+    --ink-faint: #59636e;
+    --border: #d1d9e0;
+    --radius-sm: 0;
+    --radius-md: 0;
+    --radius-lg: 0;
+    --radius-pill: 0;
+    --shadow-sm: none;
+    --shadow-md: 0 1px 3px rgba(31, 35, 40, .12), 0 8px 24px rgba(66, 74, 83, .12);
+    --shadow-lg: 0 1px 3px rgba(31, 35, 40, .12), 0 8px 24px rgba(66, 74, 83, .2);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif;
+    line-height: 1.5;
+}
+
+:root[data-mode="dark"] .staff-page {
+    --accent: #238636;
+    --accent-hover: #29903b;
+    --header: #010409;
+    --navy-700: #4493f8;
+    --link: #4493f8;
+    --surface: #0d1117;
+    --surface-alt: #151b23;
+    --surface-sunken: #0d1117;
+    --ink: #f0f6fc;
+    --ink-soft: #9198a1;
+    --ink-faint: #9198a1;
+    --border: #3d444d;
+    --shadow-md: 0 8px 24px rgba(1, 4, 9, .8);
+    --shadow-lg: 0 8px 24px rgba(1, 4, 9, .9);
+}
+
+@media (prefers-color-scheme: dark) {
+    :root:not([data-mode="light"]) .staff-page {
+        --accent: #238636;
+        --accent-hover: #29903b;
+        --header: #010409;
+        --navy-700: #4493f8;
+        --link: #4493f8;
+        --surface: #0d1117;
+        --surface-alt: #151b23;
+        --surface-sunken: #0d1117;
+        --ink: #f0f6fc;
+        --ink-soft: #9198a1;
+        --ink-faint: #9198a1;
+        --border: #3d444d;
+        --shadow-md: 0 8px 24px rgba(1, 4, 9, .8);
+        --shadow-lg: 0 8px 24px rgba(1, 4, 9, .9);
+    }
+}
+
+/* The few boxes that set their own rounding */
+.staff-page .sheet .modal-content,
+.staff-page .account-panel button,
+.staff-page .account-panel .account-logout {
+    border-radius: 0;
+}
+
+/* Header: name row and tab row share one gray band. The nav scrolls
+   with the page here, like GitHub's, instead of floating over it. */
+.staff-page .site-nav {
+    position: sticky;
+    background: var(--header);
+    border-bottom: 0;
+    backdrop-filter: none;
+}
+
+.staff-page .site-nav-inner {
+    max-width: 960px;
+    padding: .75rem 1rem;
+}
+
+.staff-page .staff-home {
+    padding-top: 0;
+}
+
+.staff-page .staff-signed-out {
+    padding-top: 3rem;
+}
+
+.staff-page .site-nav-brand,
+.staff-page .account-menu summary {
+    color: var(--ink);
+}
+
+.staff-page .site-nav-brand {
+    font-size: 1rem;
+    font-weight: 400;
+}
+
+.staff-page .site-nav-brand strong {
+    font-weight: 600;
+}
+
+.staff-page .site-nav-links a {
+    color: var(--ink-soft);
+    font-size: .875rem;
+    font-weight: 400;
+}
+
+.staff-page .site-nav-links a:hover {
+    color: var(--link);
+}
+
+.staff-page .account-menu summary:hover,
+.staff-page .account-menu[open] summary {
+    background: var(--surface-alt);
+}
+
+.staff-page .account-menu .role-indicator {
+    color: inherit;
+    font-size: .875rem;
+    font-weight: 600;
+}
+
+/* The tab row runs edge to edge, like the nav above it */
+.staff-page .staff-bar {
+    margin: 0 calc(50% - 50vw);
+    padding: 0 calc(50vw - 50%);
+    background: var(--header);
+    border-bottom: 1px solid var(--border);
+}
+
+/* Tab text lines up with the site name above. Phones scroll the
+   tabs sideways, without a scrollbar line under them. */
+.staff-page .staff-tabs {
+    margin-left: -.75rem;
+    scrollbar-width: none;
+}
+
+.staff-page .staff-tab {
+    display: inline-flex;
+    align-items: center;
+    padding: .5rem .75rem .6rem;
+    margin-bottom: -1px;
+    border-bottom-width: 2px;
+    color: var(--ink);
+    font-size: .875rem;
+    font-weight: 400;
+}
+
+.staff-page .staff-tab:hover {
+    color: var(--ink);
+    background: color-mix(in srgb, var(--ink-soft) 12%, transparent);
+}
+
+.staff-page .staff-tab[aria-selected="true"] {
+    font-weight: 600;
+    border-bottom-color: #fd8c73;
+}
+
+/* Count bubble after a tab name (Drop-offs 2) */
+.staff-page .staff-tab span:not(:empty) {
+    margin-left: .5rem;
+    padding: 0 .4rem;
+    min-width: 1.25rem;
+    background: color-mix(in srgb, var(--ink-soft) 20%, transparent);
+    color: var(--ink);
+    font-size: .75rem;
+    font-weight: 500;
+    line-height: 1.5;
+    text-align: center;
+}
+
+/* One small line under the header: the hello and the counts, with
+   New Ticket on the right */
+.staff-page .greeting {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    margin: 1.25rem 0 0;
+}
+
+.staff-page .greeting > div {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 .5rem;
+}
+
+.staff-page .greeting h1 {
+    font-size: 1rem;
+    font-weight: 600;
+    letter-spacing: 0;
+}
+
+.staff-page .greeting p {
+    color: var(--ink-soft);
+    font-size: .875rem;
+}
+
+.staff-page .staff-view {
+    padding-top: 1rem;
+}
+
+/* Buttons: green for the main action, gray for the rest, red only
+   for delete. The workflow steps use the green too. */
+.staff-page .btn {
+    padding: .3rem 1rem;
+    min-height: 2rem;
+    font-size: .875rem;
+    font-weight: 500;
+    line-height: 1.25rem;
+}
+
+.staff-page .btn:hover {
+    transform: none;
+    box-shadow: none;
+}
+
+.staff-page .btn-primary,
+.staff-page .btn.btn-start,
+.staff-page .btn.btn-review,
+.staff-page .btn.btn-approve {
+    background: var(--accent);
+    border: 1px solid color-mix(in srgb, black 15%, var(--accent));
+    color: white;
+}
+
+.staff-page .btn-primary:hover,
+.staff-page .btn.btn-start:hover,
+.staff-page .btn.btn-review:hover,
+.staff-page .btn.btn-approve:hover {
+    background: var(--accent-hover);
+}
+
+.staff-page .btn.btn-outline,
+.staff-page .btn.btn-warn {
+    background: var(--surface-alt);
+    color: var(--ink);
+    border: 1px solid var(--border);
+}
+
+.staff-page .btn.btn-outline:hover,
+.staff-page .btn.btn-warn:hover {
+    background: color-mix(in srgb, var(--ink-soft) 12%, var(--surface-alt));
+}
+
+.staff-page .btn.btn-danger {
+    background: var(--surface-alt);
+    border: 1px solid var(--border);
+}
+
+.staff-page .btn.btn-danger:hover {
+    background: #cf222e;
+    border-color: #cf222e;
+    color: white;
+}
+
+/* Status, priority, and notes: gray text after a small colored dot */
+.staff-page .status-badge,
+.staff-page .priority-badge,
+.staff-page .replied-badge,
+.staff-page .dup-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: .4rem;
+    margin: 0 0 0 .75rem;
+    padding: 0;
+    background: none;
+    border: 0;
+    color: var(--ink-soft);
+    font-size: .75rem;
+    font-weight: 500;
+    letter-spacing: 0;
+    white-space: nowrap;
+}
+
+.staff-page .status-badge::before,
+.staff-page .priority-badge::before,
+.staff-page .replied-badge::before,
+.staff-page .dup-badge::before {
+    content: "";
+    flex: none;
+    width: .5rem;
+    height: .5rem;
+    border-radius: 50%;
+    background: var(--dot, var(--ink-faint));
+}
+
+.staff-page .priority-badge,
+.staff-page .dup-badge {
+    --dot: #bf8700;
+}
+
+.staff-page .folder-top > span > :first-child {
+    margin-left: 0;
+}
+
+.staff-page .replied-badge {
+    --dot: #0969da;
+}
+
+/* Ticket lists: one bordered box with a gray header row and one row
+   per ticket, like an issue list. The status shows as a ring on the
+   left (the badge's dot, moved). */
+.staff-page .list-heading {
+    margin: 1rem 0 0;
+    padding: .6rem 1rem;
+    background: var(--surface-alt);
+    border: 1px solid var(--border);
+    border-bottom: 0;
+    color: var(--ink);
+    font-size: .875rem;
+    font-weight: 600;
+}
+
+.staff-page .folder-list {
+    gap: 0;
+    border: 1px solid var(--border);
+}
+
+.staff-page .folder-list > p {
+    margin: 0;
+    padding: 1rem;
+}
+
+.staff-page .folder-card {
+    position: relative;
+    gap: .1rem;
+    padding: .6rem 1rem;
+    background: var(--surface);
+    border: 0;
+    border-top: 1px solid var(--border);
+}
+
+.staff-page .folder-card:first-child {
+    border-top: 0;
+}
+
+.staff-page .folder-card:hover {
+    background: var(--surface-alt);
+    border-color: var(--border);
+    box-shadow: none;
+}
+
+.staff-page .folder-card:has(.status-badge) {
+    padding-left: 2.6rem;
+}
+
+.staff-page .folder-card .status-badge::before {
+    position: absolute;
+    left: 1rem;
+    top: .8rem;
+    width: 1rem;
+    height: 1rem;
+    border: 2px solid var(--dot);
+    background: radial-gradient(circle, var(--dot) 0 .15rem, transparent .17rem);
+}
+
+.staff-page .folder-top strong {
+    font-weight: 600;
+}
+
+.staff-page .folder-issue,
+.staff-page .folder-meta {
+    color: var(--ink-soft);
+    font-size: .8rem;
+}
+
+.staff-page .folder-meta strong {
+    display: none;
+}
+
+/* Labels in sentence case, not small capitals */
+.staff-page .ws-facts dt {
+    color: var(--ink-soft);
+    font-size: .8rem;
+    font-weight: 500;
+    text-transform: none;
+    letter-spacing: 0;
+}
+
+/* Ticket menu, like a settings sidebar: the open section is gray
+   and bold */
+.staff-page .ws-nav-item {
+    font-weight: 400;
+}
+
+.staff-page .ws-nav-item:hover {
+    background: var(--surface-alt);
+}
+
+.staff-page .ws-nav-item[aria-current] {
+    background: var(--surface-alt);
+    color: var(--ink);
+    font-weight: 600;
+}
+
+.staff-page .ws-nav-item[aria-current] small {
+    color: var(--ink-soft);
+}
+
+.staff-page .ws-card h3 {
+    display: flex;
+    align-items: center;
+    margin: -1.25rem -1.25rem 1rem;
+    padding: .6rem 1.25rem;
+    background: var(--surface-alt);
+    border-bottom: 1px solid var(--border);
+    font-size: .875rem;
+}
+
+.staff-page .modal-content {
+    padding: 1.5rem;
+}
+
+/* Light or dark choices: plain options, the picked one outlined in blue */
+.staff-page .look-option {
+    min-height: 2rem;
+    border-width: 1px;
+    font-weight: 400;
+}
+
+.staff-page .look-option:has(input:checked) {
+    border-color: var(--link);
+    box-shadow: inset 0 0 0 1px var(--link);
+}
+
+/* Every field looks the same: white, hairline border */
+.staff-page input:not([type="checkbox"]):not([type="radio"]),
+.staff-page select,
+.staff-page textarea {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--ink);
+}
+
+.staff-page :is(a, button, summary, input, select, textarea):focus-visible {
+    outline: 2px solid var(--link);
+    outline-offset: 1px;
+}
+
+/* Hover and selection ease in instead of snapping */
+.staff-page :is(.staff-tab, .folder-card, .ws-nav-item, .look-option, .account-panel button) {
+    transition: background-color .15s ease, border-color .15s ease, color .15s ease;
+}
+
+/* Counts and hours keep their digits lined up */
+.staff-page {
+    font-variant-numeric: tabular-nums;
+}
+
+/* Touch screens get 44px tap targets; mouse users keep the compact size */
+@media (pointer: coarse) {
+    .staff-page :is(.btn, .staff-tab, .account-menu summary, .site-nav-links a, .ws-nav-item, .look-option, .account-panel button) {
+        min-height: 44px;
+    }
+
+    .staff-page .site-nav-links a {
+        display: inline-flex;
+        align-items: center;
+    }
+
+    .staff-page input:not([type="checkbox"]):not([type="radio"]),
+    .staff-page select {
+        min-height: 44px;
+    }
+}
+
+/* Class Check (admin): big friendly type for the start-of-class
+   walk-through on the board, with the colored status pills */
+.class-check-wrap {
+    overflow-x: auto;
+}
+
+.class-check {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 1.2rem;
+}
+
+.class-check th {
+    padding: .5rem .75rem;
+    border-bottom: 2px solid var(--border);
+    color: var(--ink-soft);
+    font-size: .9rem;
+    text-align: left;
+}
+
+.class-check td {
+    padding: .9rem .75rem;
+    border-bottom: 1px solid var(--border);
+    vertical-align: top;
+}
+
+.class-check tbody tr {
+    cursor: pointer;
+}
+
+.class-check tbody tr:hover {
+    background: var(--surface-alt);
+}
+
+/* The device opens the ticket; it reads as text until you point at it */
+.class-open {
+    padding: 0;
+    background: none;
+    border: 0;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+.class-open:hover {
+    color: var(--link);
+    text-decoration: underline;
+}
+
+.class-status {
+    display: inline-block;
+    padding: .2rem .75rem;
+    border-radius: 999px;
+    font-size: 1rem;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+/* Grade box on a picked-up ticket (admin) */
+.grade-form {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .5rem 1rem;
+    flex-basis: 100%;
+}
+
+.grade-form input {
+    padding: .3rem .5rem;
+    font: inherit;
+}
+
+.grade-form input[name="grade"] {
+    width: 5rem;
+}
+
+.grade-form .grade-note {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    flex: 1 1 16rem;
+}
+
+.grade-form .grade-note input {
+    flex: 1;
+}
+
+/* Work sessions: headings inside the section, and the teacher's view
+   of what students changed (046) */
+.session-list-title,
+.session-deleted-title {
+    margin: 1.5rem 0 .5rem;
+    font-size: .95rem;
+}
+
+.session-change {
+    color: var(--ink-soft);
+    font-size: .85rem;
+}
+
+.session-deleted {
+    opacity: .7;
+}
+
+/* New Ticket: three short pages */
+.ticket-progress {
+    display: flex;
+    gap: .5rem;
+    margin: 0 0 1.25rem;
+    padding: 0;
+    list-style: none;
+    border-bottom: 1px solid var(--border);
+}
+
+.ticket-progress button {
+    padding: .5rem .25rem;
+    border: 0;
+    border-bottom: 2px solid transparent;
+    margin-bottom: -1px;
+    background: none;
+    color: var(--ink-soft);
+    font: inherit;
+    cursor: pointer;
+}
+
+.ticket-progress button.done {
+    color: var(--ink);
+}
+
+.ticket-progress button[aria-current] {
+    border-bottom-color: #fd8c73;
+    color: var(--ink);
+    font-weight: 600;
+}
+
+.ticket-nav {
+    margin-top: 1rem;
+}
+
+/* A button on the right of a ticket section's header (Work sessions → Service Log) */
+.ws-card-action {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: .4rem;
+    margin-left: auto;
+    font-weight: 400;
+}
+
+/* Info tips: a small "i" with a one-sentence explanation on hover or focus */
+.info-tip {
+    position: relative;
+    display: inline-grid;
+    place-items: center;
+    width: 18px;
+    height: 18px;
+    margin-left: .4rem;
+    padding: 0;
+    border: 1px solid var(--border);
+    border-radius: 50%;
+    background: var(--surface);
+    color: var(--ink-soft);
+    font: italic 600 11px/1 Georgia, serif;
+    vertical-align: middle;
+    cursor: help;
+}
+
+.info-tip::before {
+    content: '';
+    position: absolute;
+    inset: -13px; /* a 44px target on touch screens */
+}
+
+.info-tip::after {
+    content: attr(data-tip);
+    position: absolute;
+    top: calc(100% + 6px);
+    left: 50%;
+    z-index: 50;
+    width: max-content;
+    max-width: 16rem;
+    padding: .45rem .6rem;
+    border-radius: 6px;
+    background: #1f2328;
+    color: #fff;
+    font: 400 .8rem/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    text-align: left;
+    white-space: normal;
+    opacity: 0;
+    visibility: hidden;
+    transform: translateX(-50%);
+    transition: opacity .15s;
+    pointer-events: none;
+}
+
+.info-tip-right::after {
+    left: auto;
+    right: 0;
+    transform: none;
+}
+
+.info-tip:is(:hover, :focus-visible)::after {
+    opacity: 1;
+    visibility: visible;
+}
+
+@media (hover: none) {
+    .info-tip:focus::after {
+        opacity: 1;
+        visibility: visible;
+    }
 }
 
 /* =========================================================
@@ -3011,6 +3683,25 @@ details.ws-card > summary:hover {
     letter-spacing: .12em;
 }
 
+.slip-part {
+    font-size: 1.25rem;
+    font-weight: 700;
+}
+
+.slip-link {
+    font-size: .8rem;
+    word-break: break-all;
+}
+
+.parts-removed-toggle {
+    margin-top: 1rem;
+}
+
+.tracker-parts {
+    margin: .5rem 0 0;
+    padding-left: 1.25rem;
+}
+
 .slip-qr {
     width: 1.9in;
     flex: none;
@@ -3066,4 +3757,10 @@ details.ws-card > summary:hover {
     #printArea > div:last-child section.docx:last-child {
         break-after: auto;
     }
+}
+
+/* Delete ticket (admin) reads red in the ticket menu and its header */
+.staff-page :is(.ws-nav-item, .ws-card)[data-panel="Delete ticket"] :is(span, h3),
+.staff-page .ws-nav-item[data-panel="Delete ticket"] {
+    color: var(--danger-ink);
 }

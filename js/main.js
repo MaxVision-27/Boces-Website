@@ -16,6 +16,8 @@ let totalRepairs = 0;
 let paperRepairs = null; // repairs done on paper tickets before the site (035)
 let appointments = [];
 let techs = [];
+let grades = []; // ticket_grades rows this account may read (045)
+let gradeEditing = null; // the ticket whose grade the admin is changing
 let currentTechId = null;
 let currentTechName = null;
 let currentSession = null; // 'AM' or 'PM' for a tech login (016_am_pm_and_help_desk.sql)
@@ -48,6 +50,9 @@ async function loadAppointments() {
     const { data, error } = await db.from('repair_requests').select('*').is('deleted_at', null).order('created_at', { ascending: false });
     if (error) { console.error('Error loading appointments:', error); return; }
     appointments = data || [];
+    const { data: gradeRows, error: gradeError } = await db.from('ticket_grades').select('*');
+    if (gradeError) console.error('Error loading grades:', gradeError);
+    grades = gradeRows || [];
     calculateTotalRepairs();
     populateAppointmentsModal();
 }
@@ -186,6 +191,27 @@ async function openManageStudents(fromTab = false) {
     await loadStudentLogins();
     populateManageStudentsModal();
     openModal('manageStudentsModal');
+}
+
+// CLASS CHECK (Admin) — the start-of-class walk through every open
+// ticket, in big type for the board: who's on it and where it is. A row
+// opens the ticket's folder.
+function openClassCheck() {
+    const order = Object.keys(trackStatusMeta);
+    const open = appointments.filter(a => !isDone(a.status)).sort((a, b) => order.indexOf(a.status) - order.indexOf(b.status));
+    const names = a => (a.assigned_tech_ids || []).map(id => techs.find(t => t.id === id)?.name).filter(Boolean).join(', ');
+    const status = s => `<span class="class-status" style="background:${trackStatusMeta[s].color}; color:${trackStatusMeta[s].text};">${trackStatusMeta[s].staffLabel || trackStatusMeta[s].label}</span>`;
+    document.getElementById('classCheckContainer').innerHTML = open.length ? `
+        <div class="class-check-wrap"><table class="class-check">
+            <thead><tr><th>#</th><th>Device</th><th>Students</th><th>Status</th></tr></thead>
+            <tbody>${open.map(a => `<tr onclick="openTicketWorkspace(${a.id})">
+                <td>${a.id}</td>
+                <td><button type="button" class="class-open" onclick="event.stopPropagation(); openTicketWorkspace(${a.id})">${escapeHtml(a.make_model || a.device || 'Ticket')}</button></td>
+                <td><strong>${escapeHtml(names(a)) || '<em>Nobody yet</em>'}</strong></td>
+                <td>${status(a.status)}</td>
+            </tr>`).join('')}</tbody>
+        </table></div>` : '<p class="ws-hint">No open tickets.</p>';
+    showView('classCheckView');
 }
 
 function showStudent(techId) {
@@ -340,12 +366,14 @@ async function setStudentLogin(techId) {
 
 // Admin: add a missed session or fix one (039 marks it "Edited by
 // teacher"). The admin skips the students' hours rules, so any date and
-// time works; the times are still quarter hours (017).
+// time works; the times are still quarter hours (017). Students on a
+// ticket use it too, to fix or delete its sessions (046); they can't move
+// a session to another ticket, and the database checks their changes.
 let hoursForm = null; // { techId, logId }
 
 function openHoursForm(techId, logId = null) {
     const student = techs.find(t => t.id === techId);
-    const log = logId ? allTimeLogs.find(l => l.id === logId) : null;
+    const log = logId ? [...workspaceLogs, ...allTimeLogs].find(l => l.id === logId) : null;
     hoursForm = { techId, logId };
     const tickets = [...studentTickets(techId), ...appointments].filter((a, i, all) => all.indexOf(a) === i);
     if (log && !tickets.some(a => a.id === log.ticket_id)) tickets.unshift({ id: log.ticket_id, name: '(deleted ticket)' });
@@ -360,6 +388,11 @@ function openHoursForm(techId, logId = null) {
     document.getElementById('hoursEnd').innerHTML = quarterHourOptions(log?.end_time.slice(0, 5));
     document.getElementById('hoursNote').value = log?.note || '';
     document.getElementById('hoursDelete').hidden = !log;
+    const isAdmin = currentRole === 'admin';
+    document.getElementById('hoursTicket').closest('.form-group').hidden = !isAdmin;
+    document.getElementById('hoursHint').textContent = isAdmin
+        ? 'The student sees "Edited by teacher" on this session.'
+        : 'Anyone on this ticket can fix a session. Your teacher sees what it said before.';
     openModal('hoursModal');
 }
 
@@ -377,18 +410,22 @@ async function saveHoursForm() {
         ? db.from('time_logs').update(row).eq('id', hoursForm.logId).select('id')
         : db.from('time_logs').insert(row).select('id');
     const { data, error } = await query;
-    if (error || !data?.length) { console.error('Error saving hours:', error); alert("Couldn't save the hours. Try again."); return; }
+    if (error || !data?.length) { console.error('Error saving hours:', error); alert(error?.code === 'P0001' ? error.message : "Couldn't save the hours. Try again."); return; }
     closeModal('hoursModal');
-    await openManageStudents();
+    await afterHoursChange();
 }
 
 async function deleteHours() {
     if (!await confirmAction('Delete this work session? Its hours come off the student\'s total.', 'Delete Session')) return;
     const { data, error } = await db.from('time_logs').delete().eq('id', hoursForm.logId).select('id');
-    if (error || !data?.length) { console.error('Error deleting hours:', error); alert("Couldn't delete it. Try again."); return; }
+    if (error || !data?.length) { console.error('Error deleting hours:', error); alert(error?.code === 'P0001' ? error.message : "Couldn't delete it. Try again."); return; }
     closeModal('hoursModal');
-    await openManageStudents();
+    await afterHoursChange();
 }
+
+// Back to wherever the session was opened: its ticket, or Manage Students.
+const afterHoursChange = () => document.getElementById('ticketWorkspaceModal').style.display === 'flex'
+    ? openTicketWorkspace(workspaceTicketId) : openManageStudents();
 
 async function renameStudent(techId) {
     const tech = techs.find(t => t.id === techId);
@@ -477,9 +514,40 @@ function onDeviceOwnerChange() {
 const OWNER_LABELS = { school: 'School device', personal: 'Personal device' };
 
 function clearTicketForm() {
-    Object.values(TICKET_FIELDS).forEach(id => { if (id !== 'techApptDevice') document.getElementById(id).value = ''; });
+    [...Object.values(TICKET_FIELDS), ...PROBLEM_FIELDS.map(([id]) => id)]
+        .forEach(id => { if (id !== 'techApptDevice') document.getElementById(id).value = ''; });
     onDeviceOwnerChange();
+    showTicketPage(0);
 }
+
+// New Ticket is three short pages, so the customer watching sees a few
+// questions at a time: who they are, the device, then what's wrong.
+// Next checks the page's required fields; the steps at the top go back.
+let ticketPage = 0;
+const TICKET_PAGE_OF = { name: 0, contact_number: 0, device_owner: 1, make_model: 1, issue: 2 };
+
+function showTicketPage(page) {
+    ticketPage = Math.max(0, Math.min(2, page));
+    document.querySelectorAll('#techTicketModal .ticket-page').forEach(p => p.hidden = Number(p.dataset.page) !== ticketPage);
+    document.querySelectorAll('#techTicketModal .ticket-progress button').forEach((b, i) => {
+        b.toggleAttribute('aria-current', i === ticketPage);
+        b.classList.toggle('done', i < ticketPage);
+    });
+    document.getElementById('techTicketBack').hidden = ticketPage === 0;
+    document.getElementById('techTicketNext').hidden = ticketPage === 2;
+    document.getElementById('techTicketSubmit').hidden = ticketPage !== 2;
+    document.getElementById('techTicketError').hidden = true;
+    document.querySelector(`#techTicketModal .ticket-page[data-page="${ticketPage}"] :is(input, select, textarea)`)?.focus({ preventScroll: true });
+}
+
+function nextTicketPage() {
+    if (readTicketForm(ticketPage)) showTicketPage(ticketPage + 1);
+}
+
+// The extra questions on What's wrong go into the problem text, so the
+// Help Desk Ticket and the techs see them. Cosmetic records marks the
+// device already had, so nobody thinks the lab made them.
+const PROBLEM_FIELDS = [['techApptWhen', 'Started'], ['techApptBefore', 'Right before'], ['techApptTried', 'Already tried'], ['techApptCosmetic', 'Cosmetic']];
 
 // The New Ticket form doubles as Edit Details (apptId set).
 function setTicketFormMode(apptId) {
@@ -488,6 +556,7 @@ function setTicketFormMode(apptId) {
     document.getElementById('techTicketIntro').hidden = !!apptId;
     document.getElementById('techTicketCrew').hidden = !!apptId;
     document.getElementById('techTicketSubmit').textContent = apptId ? 'Save Changes' : 'Create Ticket';
+    showTicketPage(0);
     document.getElementById('techTicketFrom').hidden = true;
     document.getElementById('techTicketError').hidden = true;
     const password = document.getElementById('techApptPassword');
@@ -528,6 +597,7 @@ function openTechTicketModal() {
     document.getElementById('techReceiving').textContent = currentTechName;
     document.getElementById('techTicketError').hidden = true;
     onDeviceOwnerChange();
+    showTicketPage(0);
     const others = classRoster().filter(t => t.id !== currentTechId);
     document.getElementById('techPartnerPicker').innerHTML = others.length ? others.map(t => `
         <label style="display:inline-flex; align-items:center; gap:4px; background: var(--surface); padding:3px 8px; border-radius:10px; border:1px solid #ccc; font-size:0.85rem; font-weight:normal; cursor:pointer;">
@@ -554,16 +624,20 @@ const TICKET_FIELDS = {
     computer_password: 'techApptPassword', issue: 'techApptIssue', email: 'techApptEmail'
 };
 
-// Reads the form. If something required is missing it says what and
-// returns null.
-function readTicketForm() {
+// Reads the form. If something required is missing (on one page, or on
+// any) it says what, shows that page and returns null.
+function readTicketForm(page = null) {
     const ticket = Object.fromEntries(Object.entries(TICKET_FIELDS)
         .map(([col, id]) => [col, document.getElementById(id).value.trim()]));
     ticket.email = ticket.email.toLowerCase();
     ticket.computer_password ||= null;
 
-    const missing = [['name', 'the customer name'], ['contact_number', 'a contact number'], ['device_owner', 'whose device it is'], ['make_model', 'the computer make/model'], ['issue', 'the problem description']]
-        .filter(([col]) => !ticket[col]).map(([, label]) => label);
+    const needed = [['name', 'the customer name'], ['contact_number', 'a contact number'], ['device_owner', 'whose device it is'], ['make_model', 'the computer make/model'], ['issue', "what's going wrong"]]
+        .filter(([col]) => !ticket[col] && (page === null || TICKET_PAGE_OF[col] === page));
+    if (page === null && needed.length && TICKET_PAGE_OF[needed[0][0]] !== ticketPage) showTicketPage(TICKET_PAGE_OF[needed[0][0]]);
+    const missing = needed.filter(([col]) => TICKET_PAGE_OF[col] === ticketPage).map(([, label]) => label);
+    const extra = PROBLEM_FIELDS.map(([id, label]) => [label, document.getElementById(id).value.trim()]).filter(([, v]) => v);
+    if (ticket.issue && extra.length) ticket.issue = [ticket.issue.replace(/[.!?]?$/, '.'), ...extra.map(([label, v]) => `${label}: ${v.replace(/[.!?]?$/, '.')}`)].join(' ');
     const errorBox = document.getElementById('techTicketError');
     errorBox.hidden = !missing.length;
     const list = missing.length > 1 ? `${missing.slice(0, -1).join(', ')} and ${missing.at(-1)}` : missing[0];
@@ -670,6 +744,8 @@ const trackStatusMeta = {
 };
 // Done = checked off. Picked up (031) comes after: the customer took it home.
 const isDone = status => status === 'completed' || status === 'picked_up';
+const gradeOf = id => grades.find(g => g.ticket_id === id);
+const needsGrade = appt => appt.status === 'picked_up' && !gradeOf(appt.id);
 // After a Send Back (036): the note waits for a student's reply, then shows it.
 const needsReply = appt => !isDone(appt.status) && !!appt.review_note && !appt.review_reply;
 const techReplied = appt => !isDone(appt.status) && !!appt.review_note && !!appt.review_reply;
@@ -714,6 +790,8 @@ async function trackRepair() {
                 ${steps.map((label, i) => `<li class="${i < current ? 'done' : i === current ? 'current' : ''}"${i === current ? ' aria-current="step"' : ''}>${label}</li>`).join('')}
             </ol>
             <p class="tracker-note">${trackerNote(steps[current], data.part)}</p>
+            ${steps[current] === 'Waiting for part' && data.parts?.length ? `<ul class="tracker-parts">${data.parts.filter(p => isLink(p.url)).map(p =>
+                `<li>${escapeHtml(p.name)} <a href="${escapeHtml(p.url)}" target="_blank" rel="noopener noreferrer">Buy it here</a></li>`).join('')}</ul>` : ''}
             ${isDone(data.status) ? `<button class="btn-solid" onclick="openReview('${safeCode}')">Leave a review</button>` : ''}
             <label class="remember-repair"><input type="checkbox" ${saved ? 'checked' : ''} onchange="rememberRepair('${safeCode}', this.checked)"> Remember this code on this device</label>
         </div>
@@ -891,7 +969,7 @@ function renderDropOffs() {
     const container = document.getElementById('dropOffsContainer');
     if (!container) return;
     const waiting = waitingInLine();
-    document.querySelectorAll('.drop-off-count').forEach(el => el.textContent = waiting ? ` (${waiting} waiting)` : '');
+    document.querySelectorAll('.drop-off-count').forEach(el => el.textContent = waiting || '');
 
     // Search by the customer's line number, or by their exact full name
     // (ignoring capitals and extra spaces) if they lost the number, so
@@ -922,7 +1000,7 @@ function renderDropOffs() {
         </div>`;
     };
     container.innerHTML = [...new Set(list.map(r => r.visit_date))].map(day => `
-        <h3 class="list-heading">${joinedLabel(day)}</h3>
+        <h2 class="list-heading">${joinedLabel(day)}</h2>
         <div class="folder-list">${list.filter(r => r.visit_date === day).map(card).join('')}</div>`).join('');
 }
 
@@ -1005,33 +1083,151 @@ async function startProgress(apptId) {
     renderTicketWorkspace();
 }
 
+// PARTS (044) — each part the customer buys is a link and a name. The
+// name comes from the page (the part-name function); when a store blocks
+// that, it's guessed from the link and the student checks it. Anyone on
+// the ticket can add, rename, remove or bring back a part; removing only
+// hides it. parts_used keeps the names for the forms and emails.
+const isLink = url => /^https?:\/\/[^\s]+\.[^\s]+$/i.test(url);
+const activeParts = () => workspaceParts.filter(p => !p.removed_at);
+
+// Shorter links make simpler QR codes: Amazon's /dp/<id> is enough.
+function cleanPartLink(raw) {
+    const url = raw.trim();
+    const asin = url.match(/^https?:\/\/(www\.)?amazon\.com\/.*?\/(?:dp|gp\/product)\/([A-Z0-9]{10})/i)?.[2];
+    return asin ? `https://www.amazon.com/dp/${asin}` : url;
+}
+
+// "…/Dell-Latitude-5420-Battery/dp/…" → "Dell Latitude 5420 Battery"
+function guessPartName(url) {
+    try {
+        const words = new URL(url).pathname.split('/').map(decodeURIComponent)
+            .filter(seg => /[a-z]/i.test(seg) && /[-_]/.test(seg) && !/\.(html?|php|aspx?)$|^ref=/i.test(seg))
+            .sort((a, b) => b.length - a.length)[0];
+        return words ? words.replace(/[-_]+/g, ' ').trim() : '';
+    } catch { return ''; }
+}
+
+// The raw link goes in: the cleaned Amazon link has no words to guess from.
+async function lookUpPartName(raw) {
+    const url = cleanPartLink(raw);
+    try {
+        const { data } = await db.functions?.invoke('part-name', { body: { url } }) || {};
+        if (data?.name) return data.name;
+    } catch (e) { console.error('Part name lookup failed:', e); }
+    return guessPartName(raw);
+}
+
+async function fillPartName(apptId) {
+    const link = document.getElementById(`partLink-${apptId}`);
+    const name = document.getElementById(`partName-${apptId}`);
+    if (!isLink(link.value.trim()) || (name.value && name.dataset.auto !== name.value)) return;
+    name.placeholder = 'Looking up the name...';
+    name.value = name.dataset.auto = await lookUpPartName(link.value);
+    name.placeholder = 'Type the part name';
+}
+
+// Adds the part (or finds it, if that link is already on the ticket).
+async function addPart(apptId, url, name) {
+    url = cleanPartLink(url);
+    if (!isLink(url)) { alert('Paste the full link to the part, starting with https://'); return null; }
+    if (!name.trim()) { alert('Type the part name.'); return null; }
+    const same = activeParts().find(p => p.url === url);
+    if (same) return same;
+    const { data, error } = await db.from('ticket_parts')
+        .insert({ ticket_id: apptId, url, name: name.trim(), added_by: currentTechId || null }).select('*');
+    if (error || !data?.length) { console.error('Error adding part:', error); alert("Couldn't add the part. Try again."); return null; }
+    workspaceParts.push(data[0]);
+    return data[0];
+}
+
+async function addPartFromForm(apptId) {
+    const part = await addPart(apptId, document.getElementById(`partLink-${apptId}`).value, document.getElementById(`partName-${apptId}`).value);
+    if (part && await savePartNames(apptId)) renderTicketWorkspace();
+}
+
+// parts_used = the names of the parts still on the ticket.
+async function savePartNames(apptId) {
+    const parts_used = activeParts().map(p => p.name).join(', ');
+    if (!await saveTicket(apptId, { parts_used }, 'the parts')) return false;
+    appointments.find(a => a.id === apptId).parts_used = parts_used;
+    return true;
+}
+
+async function changePart(partId, changes) {
+    const { data, error } = await db.from('ticket_parts').update(changes).eq('id', partId).select('*');
+    if (error || !data?.length) { console.error('Error changing part:', error); alert("Couldn't change the part. Try again."); return; }
+    Object.assign(workspaceParts.find(p => p.id === partId), data[0]);
+    if (await savePartNames(workspaceTicketId)) renderTicketWorkspace();
+}
+
+async function renamePart(partId) {
+    const part = workspaceParts.find(p => p.id === partId);
+    const name = (await askText({ title: 'Rename part', label: 'Part name', value: part.name }))?.trim();
+    if (name && name !== part.name) await changePart(partId, { name });
+}
+
+async function removePart(partId) {
+    if (!await confirmAction('Remove this part from the ticket? You can bring it back from Removed parts.', 'Remove Part')) return;
+    await changePart(partId, { removed_at: new Date().toISOString(), removed_by: currentTechId || null });
+}
+
+const restorePart = partId => changePart(partId, { removed_at: null, removed_by: null });
+
 // The customer has to buy a part, before the repair starts or partway
-// through. Their tracker shows each wait and the part's name (020).
+// through. The student pastes its link; the ticket waits, and the part
+// slip opens so the customer knows exactly what to buy (020, 044).
 async function waitForPart(apptId) {
-    const appt = appointments.find(a => a.id === apptId);
-    const part = await askText({
-        title: 'Waiting for part', label: 'Which part are we waiting for?', hint: 'The customer sees this on their tracker.',
-        value: appt.parts_used || '', placeholder: 'Example: Battery for Dell Latitude 5420', submit: 'Mark Waiting'
+    const link = await askText({
+        title: 'Waiting for part', label: "Paste the link to the part", hint: 'The customer gets a QR code to this page, and sees it on their tracker.',
+        value: activeParts().at(-1)?.url || '', placeholder: 'https://www.amazon.com/...', submit: 'Next'
     });
-    if (part === null) return;
-    if (!part.trim()) { alert('Write which part, so the customer knows what to buy.'); return; }
+    if (link === null) return;
+    if (!isLink(link.trim())) { alert('Paste the full link to the part, starting with https://'); return; }
+    const url = cleanPartLink(link);
+    const known = activeParts().find(p => p.url === url);
+    const name = known?.name || await askText({
+        title: 'Part name', label: 'Check the part name', hint: 'We filled it in from the link. Fix it if it looks wrong.',
+        value: await lookUpPartName(link), submit: 'Mark Waiting'
+    });
+    if (name === null) return;
+    const part = await addPart(apptId, url, name);
+    if (!part) return;
 
-    const update = { status: 'waiting_part', parts_used: part.trim() };
+    const appt = appointments.find(a => a.id === apptId);
+    const update = { status: 'waiting_part', parts_used: activeParts().map(p => p.name).join(', ') };
     if (!await saveTicket(apptId, update, 'Waiting for part')) return;
-
     Object.assign(appt, update);
     populateAppointmentsModal();
     renderTicketWorkspace();
+    previewPartSlip(part.id);
 }
 
-async function saveTicketParts(apptId, btn) {
-    const partsUsed = document.getElementById(`parts-${apptId}`).value.trim();
-
-    if (!await saveTicket(apptId, { parts_used: partsUsed }, 'the parts')) return;
-
-    appointments.find(a => a.id === apptId).parts_used = partsUsed;
-    btn.textContent = 'Saved';
-    setTimeout(() => btn.textContent = 'Save Parts', 1500);
+// A half page for the customer: the part, its link and a QR code to it.
+// It opens big on the screen, so they can scan it there or take it printed.
+function previewPartSlip(partId) {
+    const part = workspaceParts.find(p => p.id === partId);
+    const appt = appointments.find(a => a.id === part.ticket_id);
+    const qr = qrcode(0, 'M');
+    qr.addData(part.url);
+    qr.make();
+    const sheets = openPaperPreview(`Part to buy · Ticket #${appt.id}`,
+        'The customer can scan the QR code on the screen, or print this and give it to them.', PRINT_BUTTON);
+    sheets.innerHTML = `
+    <div class="print-sheet customer-slip">
+        <div class="slip-text">
+            <p class="slip-eyebrow">BarryTech Repair Lab · Room C220</p>
+            <h1>Part to buy</h1>
+            <p>Ticket <strong>#${appt.id}</strong> · ${escapeHtml([appt.make_model, appt.device].filter(Boolean).join(' · '))}</p>
+            <p class="slip-label">Part</p>
+            <p class="slip-part">${escapeHtml(part.name)}</p>
+            <p>Scan the code to open the part's page, or type this link:</p>
+            <p class="slip-link">${escapeHtml(part.url)}</p>
+            <p>Buy this exact part, then bring it to Room C220 during class with this paper. Most repairs are done 1–5 days after the part arrives.</p>
+        </div>
+        <div class="slip-qr">${qr.createSvgTag({ cellSize: 5, margin: 0, scalable: true })}</div>
+    </div>`;
+    fitPaperPreview();
 }
 
 // Students send a finished repair to the admin; only the admin completes
@@ -1088,6 +1284,37 @@ async function markCompleted(apptId) {
     populateAppointmentsModal();
     renderTicketWorkspace();
     alert('Repair marked as completed!');
+}
+
+// One grade per ticket, the same for everyone on it (045). The admin
+// gives it once the customer picks the device up; the students on the
+// ticket can read it.
+function gradeHtml(appt, isAdmin) {
+    const g = gradeOf(appt.id);
+    if (isAdmin && (!g || gradeEditing === appt.id)) return `
+        <form class="grade-form" onsubmit="saveGrade(event, ${appt.id})">
+            <strong>Grade this repair.</strong> Everyone on the ticket gets the same grade.
+            <label>Grade <input type="number" name="grade" min="0" max="100" required value="${g?.grade ?? ''}"> / 100</label>
+            <label class="grade-note">Note <input type="text" name="note" maxlength="500" value="${escapeHtml(g?.note || '')}"></label>
+            <button class="btn btn-primary">Save Grade</button>
+        </form>`;
+    if (!g) return '';
+    return `<span style="flex-basis:100%;"><strong>Grade: ${g.grade}/100</strong>${g.note ? `. ${escapeHtml(g.note)}` : ''}${isAdmin ? ` <button class="btn btn-outline btn-chip" onclick="gradeEditing = ${appt.id}; renderTicketWorkspace()">Edit</button>` : ''}</span>`;
+}
+
+async function saveGrade(event, apptId) {
+    event.preventDefault();
+    const form = event.target;
+    const row = { grade: Number(form.grade.value), note: form.note.value.trim() || null, graded_at: new Date().toISOString() };
+    const { error } = gradeOf(apptId)
+        ? await db.from('ticket_grades').update(row).eq('ticket_id', apptId)
+        : await db.from('ticket_grades').insert({ ticket_id: apptId, ...row });
+    if (error) { console.error('Error saving grade:', error); alert('Could not save the grade.'); return; }
+    grades = grades.filter(g => g.ticket_id !== apptId).concat({ ticket_id: apptId, ...row });
+    gradeEditing = null;
+    populateAppointmentsModal();
+    renderTicketWorkspace();
+    renderGreeting();
 }
 
 // The customer took it home. Only the admin records it (031).
@@ -1574,15 +1801,11 @@ function updateRoleDisplay() {
 
     if (currentRole === 'admin') {
         indicator.textContent = 'Admin';
-        indicator.style.background = '#ffd700';
-        indicator.style.color = '#333';
         indicator.classList.remove('hidden');
         adminPanel.style.display = 'block';
         techToolbar.style.display = 'none';
     } else if (currentRole === 'tech') {
         indicator.textContent = `${currentSession ? currentSession + ' ' : ''}Tech${currentTechName ? `: ${currentTechName}` : ''}`;
-        indicator.style.background = '#4169e1';
-        indicator.style.color = 'white';
         indicator.classList.remove('hidden');
         adminPanel.style.display = 'none';
         techToolbar.style.display = 'block';
@@ -1594,6 +1817,8 @@ function updateRoleDisplay() {
 
     document.querySelectorAll('[data-signed-out]').forEach(el => el.hidden = !!currentRole);
     document.querySelectorAll('[data-signed-in]').forEach(el => el.hidden = !currentRole);
+    document.querySelectorAll('[data-admin-only]').forEach(el => el.hidden = currentRole !== 'admin');
+    document.querySelectorAll('[data-tech-only]').forEach(el => el.hidden = currentRole !== 'tech');
     if (STAFF_PAGE) renderDropOffs();
     if (STAFF_PAGE && currentRole) markNewUpdates();
     if (STAFF_PAGE && currentRole && !document.querySelector('.staff-view[style*="flex"]')) showHomeView();
@@ -1656,7 +1881,7 @@ function populateAppointmentsModal() {
     }
 
     const waiting = appointments.filter(a => a.status === 'review').length;
-    document.getElementById('checkoffCount').textContent = waiting ? ` (${waiting} to check)` : '';
+    document.getElementById('checkoffCount').textContent = waiting || '';
 
     const counts = emailCounts();
     const duplicateEmails = Object.keys(counts).filter(email => counts[email] > 1);
@@ -1696,10 +1921,10 @@ function populateAppointmentsModal() {
     };
 
     // Sent back and not answered yet sits on top, out of its status group.
-    const groups = [[needsReply, 'Waiting for tech response'], ['review', 'Needs your check-off'], ['pending', 'In the Pool: needs students'], ['assigned', 'Assigned'], ['in_progress', 'In Progress'], ['waiting_part', 'Waiting for part'], ['completed', 'Ready for pickup'], ['picked_up', 'Picked up']];
+    const groups = [[needsGrade, 'Needs a grade'], [needsReply, 'Waiting for tech response'], ['review', 'Needs your check-off'], ['pending', 'In the Pool: needs students'], ['assigned', 'Assigned'], ['in_progress', 'In Progress'], ['waiting_part', 'Waiting for part'], ['completed', 'Ready for pickup'], ['picked_up', 'Picked up']];
     for (const [status, label] of groups) {
-        const tickets = filtered.filter(a => typeof status === 'function' ? status(a) : a.status === status && !needsReply(a));
-        if (tickets.length) html += `<h3 class="list-heading">${label} (${tickets.length})</h3><div class="folder-list">${tickets.map(folder).join('')}</div>`;
+        const tickets = filtered.filter(a => typeof status === 'function' ? status(a) : a.status === status && !needsReply(a) && !needsGrade(a));
+        if (tickets.length) html += `<h2 class="list-heading">${label} (${tickets.length})</h2><div class="folder-list">${tickets.map(folder).join('')}</div>`;
     }
     container.innerHTML = html;
 }
@@ -1709,9 +1934,30 @@ function populateAppointmentsModal() {
 // shows the Ticket Workspace, with room to log work, add parts, and
 // preview the paperwork.
 // ============================================================
+// A small "i" next to a label: hover it (or tap it) for one sentence on
+// what it means. The sentence is also its accessible name.
+const infoTip = (text, align = '') =>
+    `<button type="button" class="info-tip${align ? ` info-tip-${align}` : ''}" aria-label="${escapeHtml(text)}" data-tip="${escapeHtml(text)}">i</button>`;
+
+const STATUS_TIPS = {
+    pending: 'New ticket with nobody on it yet. Pick students to get it started.',
+    assigned: 'Students are on it, but nobody has pressed Start Repair yet.',
+    in_progress: 'The students are working on the repair.',
+    waiting_part: "On hold until the customer brings in the part they're buying.",
+    review: 'The students say it\'s done. The teacher checks it before it goes home.',
+    completed: 'Fixed and checked off. Waiting for the customer to pick it up.',
+    picked_up: 'The customer took the device home. The repair is finished.'
+};
+
+const SECTION_TIPS = {
+    'Work sessions': 'Log every time you work on the device. It fills in the Service Log and the hours sheets.',
+    Parts: 'Links to the parts the customer has to buy, with a QR code to give them.',
+    Paperwork: 'Open and print the forms for this ticket: Help Desk Ticket, Service Log, hours sheets and the customer slip.'
+};
+
 function statusBadge(status) {
     const meta = trackStatusMeta[status];
-    return `<span class="status-badge" style="background:${meta.color}; color:${meta.text};">${meta.staffLabel || meta.label}</span>`;
+    return `<span class="status-badge" style="--dot:${meta.color}">${meta.staffLabel || meta.label}</span>`;
 }
 
 async function viewMyTickets() {
@@ -1738,8 +1984,9 @@ async function viewMyTickets() {
         container.innerHTML = '<p style="text-align:center; color: var(--ink-faint); padding:2rem;">No tickets assigned to you yet.</p>';
     } else {
         container.innerHTML = `
+            <h2 class="list-heading">Open (${active.length})</h2>
             <div class="folder-list">${active.length ? active.map(folder).join('') : '<p style="text-align:center; color: var(--ink-faint);">No active tickets right now.</p>'}</div>
-            ${completed.length ? `<h3 class="list-heading">Completed</h3><div class="folder-list">${completed.map(folder).join('')}</div>` : ''}`;
+            ${completed.length ? `<h2 class="list-heading">Done (${completed.length})</h2><div class="folder-list">${completed.map(folder).join('')}</div>` : ''}`;
     }
 
     closeModal('ticketWorkspaceModal');
@@ -1748,24 +1995,7 @@ async function viewMyTickets() {
 }
 
 // The hello at the top of the staff page: the time of day, the tech's
-// name, one friendly line (picked once per visit), and what's waiting.
-const weekdayLine = { 1: 'New week, new repairs.', 5: 'Last push before the weekend.' }[new Date().getDay()];
-const GREETING_LINES = {
-    tech: [
-        'Ready to fix something?',
-        'What are we repairing today?',
-        'Pick up where you left off.',
-        'Log your sessions as you go and your Service Log fills itself in.'
-    ],
-    admin: [
-        "Here's what your students are working on.",
-        'Ready to check some repairs?',
-        "Let's see how the repairs are going.",
-        'Manage Students shows everyone\'s hours at a glance.'
-    ]
-};
-const greetingPick = Math.random();
-
+// name, and what's waiting.
 // " 2 customers are waiting in line." (or nothing)
 function expectedNote() {
     const n = waitingInLine();
@@ -1780,7 +2010,6 @@ function renderGreeting() {
     const name = currentRole === 'tech' && currentTechName ? `, ${currentTechName}` : '';
     el.textContent = `Good ${partOfDay}${name}`;
 
-    const lines = [...GREETING_LINES[currentRole], ...(weekdayLine ? [weekdayLine] : [])];
     const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
     let status;
     if (currentRole === 'tech') {
@@ -1796,7 +2025,9 @@ function renderGreeting() {
         const onParts = appointments.filter(a => a.status === 'waiting_part').length;
         const noReply = appointments.filter(needsReply).length;
         const replied = appointments.filter(techReplied).length;
+        const ungraded = appointments.filter(needsGrade).length;
         status = [
+            ungraded && `${plural(ungraded, 'picked-up repair')} ${ungraded === 1 ? 'needs' : 'need'} a grade.`,
             waiting && `${plural(waiting, 'repair')} ${waiting === 1 ? 'is' : 'are'} waiting for your check-off.`,
             noReply && `${plural(noReply, 'ticket')} ${noReply === 1 ? 'is' : 'are'} waiting for a tech's reply.`,
             replied && `${plural(replied, 'tech reply')} came back.`,
@@ -1804,17 +2035,21 @@ function renderGreeting() {
             onParts && `${plural(onParts, 'ticket')} ${onParts === 1 ? 'is' : 'are'} waiting for ${onParts === 1 ? 'a part' : 'parts'}.`
         ].filter(Boolean).concat(expectedNote().trim() || []).join(' ') || 'Nothing is waiting for you right now.';
     }
-    document.getElementById('greetingLine').textContent = `${lines[Math.floor(greetingPick * lines.length)]} ${status}`;
+    document.getElementById('greetingLine').textContent = status;
 }
 
 let workspaceTicketId = null;
 let workspaceLogs = [];
+let workspaceChanges = [];
+let workspaceParts = []; // ticket_parts for the open ticket, removed ones too (044)
+let showRemovedParts = false; // time_log_changes for the open ticket (046, admin only)
 
 // The lists a ticket can be opened from; "←" goes back to the one used.
 const WORKSPACE_LISTS = [
     { modal: 'myTicketsModal', label: 'My Tickets', back: () => viewMyTickets() },
     { modal: 'ticketPoolModal', label: 'Ticket Pool', back: () => { populateAppointmentsModal(); openModal('ticketPoolModal'); } },
-    { modal: 'manageStudentsModal', label: 'Students', back: () => openManageStudents() }
+    { modal: 'manageStudentsModal', label: 'Students', back: () => openManageStudents() },
+    { modal: 'classCheckView', label: 'Class Check', back: () => openClassCheck() }
 ];
 let workspaceFrom = WORKSPACE_LISTS[0];
 
@@ -1833,8 +2068,18 @@ async function openTicketWorkspace(apptId) {
         .order('start_time');
     if (error) { console.error('Error loading time logs:', error); alert('Could not load this ticket.'); return; }
 
+    if (workspaceTicketId !== apptId) showRemovedParts = false;
     workspaceTicketId = apptId;
     workspaceLogs = data;
+    const { data: parts, error: partError } = await db.from('ticket_parts').select('*').eq('ticket_id', apptId).order('created_at');
+    if (partError) console.error('Error loading parts:', partError);
+    workspaceParts = parts || [];
+    workspaceChanges = [];
+    if (currentRole === 'admin') {
+        const { data: changes, error: changeError } = await db.from('time_log_changes').select('*').eq('ticket_id', apptId).order('changed_at');
+        if (changeError) console.error('Error loading session changes:', changeError);
+        workspaceChanges = changes || [];
+    }
     workspaceFrom = WORKSPACE_LISTS.find(l => document.getElementById(l.modal).style.display === 'flex') || workspaceFrom;
     WORKSPACE_LISTS.forEach(l => closeModal(l.modal));
     openModal('ticketWorkspaceModal');
@@ -1867,7 +2112,7 @@ function renderTicketWorkspace() {
             ? `<span style="flex-basis:100%;"><strong>${isAdmin ? 'Reply from the students' : 'Your reply'}:</strong> ${escapeHtml(appt.review_reply)}${isAdmin ? '' : ` <button class="btn btn-outline btn-chip" onclick="replyToNote(${appt.id})">Edit</button>`}</span>`
             : isAdmin ? '<span style="flex-basis:100%;"><strong class="reply-wait">Waiting for tech response.</strong></span>'
             : `<span style="flex-basis:100%;"><strong class="reply-wait">Reply to the admin before you send it for check-off.</strong> <button class="btn btn-review btn-chip" onclick="replyToNote(${appt.id})">Reply</button></span>`);
-    const needPart = `<button class="btn btn-warn" onclick="waitForPart(${appt.id})">Waiting for part</button>`;
+    const needPart = `<button class="btn btn-warn" onclick="waitForPart(${appt.id})">Waiting for part</button>${infoTip('Use this when the customer has to buy a part. You paste its link, and they get a QR code to buy it.')}`;
     const nextStep = {
         pending: '<span>Nobody is on this ticket yet. Pick students below to get it started.</span>',
         assigned: `<span>Ready to begin? Press Start Repair when you start working on it. If the customer has to buy a part first, press Waiting for part.</span>
@@ -1886,39 +2131,65 @@ function renderTicketWorkspace() {
             ? `<span>Ready for pickup. When the customer takes it home, press Picked Up.</span>
                <button class="btn btn-approve" onclick="markPickedUp(${appt.id})">Picked Up</button>`
             : `<span>Ready for pickup. The admin marks it Picked Up when the customer takes it home.</span>`,
-        picked_up: '<span>The customer picked it up. You can still print its paperwork below.</span>'
+        picked_up: '<span>The customer picked it up. You can still print its paperwork below.</span>' + gradeHtml(appt, isAdmin)
     }[appt.status] || '';
 
-    const sessions = workspaceLogs.length ? workspaceLogs.map(l => `
+    // Anyone on the ticket can fix or delete any session on it (046); the
+    // teacher sees what each one said before and who changed it.
+    const canEditSessions = isAdmin || (appt.assigned_tech_ids || []).includes(currentTechId);
+    const when = l => `${new Date(l.work_date + 'T00:00:00').toLocaleDateString()} · ${formatTime12h(l.start_time)} to ${formatTime12h(l.end_time)}`;
+    const change = c => `${c.action === 'delete' ? 'Deleted' : 'Edited'} by ${escapeHtml(techName(c.changed_by) || 'a student')} on ${new Date(c.changed_at).toLocaleDateString()}`;
+    const history = id => workspaceChanges.filter(c => c.action === 'edit' && c.log_id === id).map(c => `
+            <p class="session-change">${change(c)}. Before: ${when(c.before)}${c.before.note ? `: ${escapeHtml(c.before.note)}` : ''}</p>`).join('');
+    const deleted = workspaceChanges.filter(c => c.action === 'delete');
+    const removedParts = workspaceParts.filter(p => p.removed_at);
+    const partRow = (p, canEdit) => `
+        <div class="session${p.removed_at ? ' session-deleted' : ''}">
+            <div class="session-top">
+                <strong><a href="${isLink(p.url) ? escapeHtml(p.url) : '#'}" target="_blank" rel="noopener noreferrer">${escapeHtml(p.name)}</a></strong>
+                <span class="ws-actions">${p.removed_at
+                    ? (canEdit ? `<button class="btn btn-outline btn-chip" onclick="restorePart(${p.id})">Bring back</button>` : '')
+                    : `<button class="btn btn-primary btn-chip" onclick="previewPartSlip(${p.id})">QR Code</button>${canEdit ? `
+                       <button class="btn btn-outline btn-chip" onclick="renamePart(${p.id})">Rename</button>
+                       <button class="btn btn-outline btn-chip" onclick="removePart(${p.id})">Remove</button>` : ''}`}</span>
+            </div>
+            <p class="session-change">Added by ${escapeHtml(p.added_by ? techName(p.added_by) : 'the teacher')} on ${new Date(p.created_at).toLocaleDateString()} · ${escapeHtml(new URL(p.url).hostname.replace(/^www\./, ''))}${p.removed_at ? `. Removed by ${escapeHtml(p.removed_by ? techName(p.removed_by) : 'the teacher')} on ${new Date(p.removed_at).toLocaleDateString()}` : ''}</p>
+        </div>`;
+    const sessions = (workspaceLogs.length ? [...workspaceLogs].reverse().map(l => `
         <div class="session">
             <div class="session-top">
-                <strong>${new Date(l.work_date + 'T00:00:00').toLocaleDateString()} · ${formatTime12h(l.start_time)} to ${formatTime12h(l.end_time)} (${hoursBetween(l.start_time, l.end_time).toFixed(2)} hr)${sessionBadge(l)}</strong>
-                ${!isAdmin && l.tech_id === currentTechId ? `<button class="btn btn-outline btn-chip" onclick="editTimeLogNote(${l.id})">Edit note</button>` : ''}
+                <strong>${when(l)} (${hoursBetween(l.start_time, l.end_time).toFixed(2)} hr)${sessionBadge(l)}${history(l.id) ? ' <span class="late-badge">Edited</span>' : ''}</strong>
+                ${canEditSessions ? `<button class="btn btn-outline btn-chip" onclick="openHoursForm(${l.tech_id}, ${l.id})">Edit</button>` : ''}
             </div>
-            <p><strong>${escapeHtml(techName(l.tech_id))}:</strong> ${l.note ? escapeHtml(l.note) : '<em>No note</em>'}</p>
+            <p><strong>${escapeHtml(techName(l.tech_id))}:</strong> ${l.note ? escapeHtml(l.note) : '<em>No note</em>'}</p>${history(l.id)}
         </div>`).join('')
-        : '<p class="ws-hint" style="margin:0;">No sessions yet. Your first one will show up here.</p>';
+        : '<p class="ws-hint" style="margin:0;">No sessions yet. Your first one will show up here.</p>')
+        + (deleted.length ? `<h4 class="session-deleted-title">Deleted sessions</h4>${deleted.map(c => `
+        <div class="session session-deleted">
+            <strong>${when(c.before)} (${hoursBetween(c.before.start_time, c.before.end_time).toFixed(2)} hr)</strong>
+            <p><strong>${escapeHtml(techName(c.before.tech_id))}:</strong> ${c.before.note ? escapeHtml(c.before.note) : '<em>No note</em>'}</p>
+            <p class="session-change">${change(c)}.</p>
+        </div>`).join('')}` : '');
 
-    // Re-rendering after a save keeps the same sections open.
+    // The ticket's sections are a menu on the left; the picked one shows
+    // on the right. Re-rendering after a save keeps the same section.
     const container = document.getElementById('ticketWorkspaceContainer');
-    const wasOpen = container.dataset.ticket === String(appt.id)
-        ? new Set([...container.querySelectorAll('details[open] h3')].map(h => h.textContent)) : new Set();
+    if (container.dataset.ticket !== String(appt.id)) workspacePanel = null;
     container.dataset.ticket = appt.id;
-    // Everything past the next step folds away; open shows a section from the start.
-    const section = (title, body, { count = '', open = false } = {}) => `
-        <details class="ws-card"${open || wasOpen.has(title) ? ' open' : ''}>
-            <summary><h3>${title}</h3>${count ? `<span class="ws-count">${count}</span>` : ''}</summary>
-            <div class="ws-body">${body}</div>
-        </details>`;
+    const panels = [];
+    const section = (title, body, { count = '', open = false, action = '' } = {}) => {
+        panels.push({ title, body, count, open, action });
+        return '';
+    };
 
-    container.innerHTML = `
+    const top = `
         <button class="ws-back" onclick="leaveWorkspace()">← ${workspaceFrom.label}</button>
         <div class="ws-header">
             <div>
                 <p class="ws-eyebrow">Ticket #${appt.id} · ${escapeHtml([appt.make_model, appt.device, OWNER_LABELS[appt.device_owner]].filter(Boolean).join(' · '))}</p>
                 <h2>${escapeHtml(appt.name)}</h2>
             </div>
-            <span>${priorityBadge(appt)}${statusBadge(appt.status)}</span>
+            <span>${priorityBadge(appt)}${statusBadge(appt.status)}${infoTip(STATUS_TIPS[appt.status], 'right')}</span>
         </div>
         <dl class="ws-facts">
             <div><dt>Problem</dt><dd>${escapeHtml(appt.issue)}</dd></div>
@@ -1938,10 +2209,8 @@ function renderTicketWorkspace() {
             <button class="btn btn-primary" id="saveStudents-${appt.id}" onclick="updateTicketAssignment(${appt.id})">Save Students</button>`,
             { count: team.length ? `${team.length} on it` : 'Nobody yet', open: isAdmin && appt.status === 'pending' }) : ''}
 
-        ${!isAdmin && !isDone(appt.status) ? `
-        <section class="ws-card">
-            <h3>Log a work session</h3>
-            <p class="ws-hint">Fill this in every time you work on the device. It goes on the Service Log and the Hours sheet.</p>
+        ${section('Work sessions', `${!isAdmin && !isDone(appt.status) ? `
+            <p class="ws-hint">Log every time you work on the device. It goes on the Service Log and the Hours sheet.</p>
             <div class="ws-fields">
                 <label>Date <input type="date" id="logDate-${appt.id}" max="${todayDateStr()}" required></label>
                 <label>Start time <select id="logStart-${appt.id}">${quarterHourOptions(logTimes[0])}</select></label>
@@ -1952,23 +2221,26 @@ function renderTicketWorkspace() {
                 <textarea id="logNote-${appt.id}" rows="3" placeholder="Example: Took off the back panel and tested the battery. It only holds 40% charge. Next: the customer orders a new battery."></textarea>
             </label>
             <button class="btn btn-primary" onclick="logTime(${appt.id})">Save Session</button>
-        </section>` : ''}
+            <h4 class="session-list-title">Sessions so far</h4>` : ''}
+            ${sessions}`, { action: `<button class="btn btn-outline btn-sm" onclick="previewServiceLog(${appt.id})">Service Log</button>
+                <button class="btn btn-outline btn-sm" onclick="previewHoursSheets(${appt.id}, 'repair')">Hours: Repair Work</button>`, count: `${workspaceLogs.length} session${workspaceLogs.length === 1 ? '' : 's'} · ${workspaceLogs.reduce((sum, l) => sum + hoursBetween(l.start_time, l.end_time), 0).toFixed(2)} hr` })}
 
-        ${section('Work so far', `
-            <p class="ws-hint">Everyone's sessions on this ticket, oldest first.</p>
-            ${sessions}`, { count: `${workspaceLogs.length} session${workspaceLogs.length === 1 ? '' : 's'}` })}
-
-        ${section('Parts', `
-            <p class="ws-hint">List any part the customer bought for this repair. Leave it blank if the repair didn't need one.</p>
-            <label>Parts used <input type="text" id="parts-${appt.id}" value="${escapeHtml(appt.parts_used || '')}" placeholder="Example: Battery for Dell Latitude 5420"></label>
-            <button class="btn btn-outline" onclick="saveTicketParts(${appt.id}, this)">Save Parts</button>`,
-            { count: appt.parts_used ? escapeHtml(appt.parts_used) : 'None yet' })}
-
-
+        ${section('Parts', `${canEditSessions ? `
+            <p class="ws-hint">Paste the link to the part the customer has to buy. The name fills in from the link: check it. Then open the QR code so the customer knows exactly what to buy.</p>
+            <div class="ws-fields">
+                <label>Part link <input type="url" id="partLink-${appt.id}" placeholder="https://www.amazon.com/..." oninput="fillPartName(${appt.id})"></label>
+                <label>Part name <input type="text" id="partName-${appt.id}" maxlength="300" placeholder="Type the part name"></label>
+            </div>
+            <button class="btn btn-primary" onclick="addPartFromForm(${appt.id})">Add Part</button>
+            <h4 class="session-list-title">Parts on this ticket</h4>` : ''}
+            ${activeParts().map(p => partRow(p, canEditSessions)).join('') || '<p class="ws-hint" style="margin:0;">No parts yet.</p>'}
+            ${removedParts.length ? `<button class="btn btn-outline btn-chip parts-removed-toggle" onclick="showRemovedParts = !showRemovedParts; renderTicketWorkspace()">${showRemovedParts ? 'Hide' : 'Show'} removed parts (${removedParts.length})</button>
+            ${showRemovedParts ? removedParts.map(p => partRow(p, canEditSessions)).join('') : ''}` : ''}`,
+            { count: activeParts().length ? `${activeParts().length} part${activeParts().length === 1 ? '' : 's'}` : 'None yet' })}
 
         ${section('Paperwork', `
             <p class="ws-hint">Open a form to check what's on it, then print it.</p>
-            ${paperworkButtons(appt.id)}`)}
+            ${paperworkButtons(appt.id)}`, { count: 'Print forms' })}
 
         ${section('Ticket details', `
             <dl class="ws-facts">
@@ -1989,6 +2261,44 @@ function renderTicketWorkspace() {
         ${isAdmin ? section('Delete ticket', `
             <p class="ws-hint">Takes it out of the pool. You can bring it back from the Deleted filter.</p>
             <button class="btn btn-danger" onclick="deleteAppointment(${appt.id})">Delete Ticket</button>`) : ''}`;
+
+    // Opens on what needs doing: a section marked open, else logging work.
+    if (!panels.some(p => p.title === workspacePanel)) {
+        workspacePanel = (panels.find(p => p.open) || panels.find(p => p.title === 'Work sessions') || panels[0])?.title;
+    }
+    container.innerHTML = top + `
+        <div class="ws-layout">
+            <nav class="ws-nav" aria-label="Ticket sections">
+                ${panels.map(p => `
+                <button type="button" class="ws-nav-item" data-panel="${escapeHtml(p.title)}"${p.title === workspacePanel ? ' aria-current="true"' : ''} onclick="showWsPanel(this.dataset.panel)">
+                    <span>${p.title}</span>${p.count ? `<small>${p.count}</small>` : ''}
+                </button>`).join('')}
+            </nav>
+            <div class="ws-pages">
+                ${panels.map(p => `
+                <section class="ws-card" data-panel="${escapeHtml(p.title)}"${p.title === workspacePanel ? '' : ' hidden'}>
+                    <h3>${p.title}${SECTION_TIPS[p.title] ? infoTip(SECTION_TIPS[p.title]) : ''}${p.action ? `<span class="ws-card-action">${p.action}</span>` : ''}</h3>
+                    <div class="ws-body">${p.body}</div>
+                </section>`).join('')}
+            </div>
+        </div>`;
+    showWsPanel(workspacePanel);
+}
+
+let workspacePanel = null;
+
+function showWsPanel(title) {
+    workspacePanel = title;
+    document.querySelectorAll('#ticketWorkspaceContainer [data-panel]').forEach(el => {
+        if (el.tagName === 'BUTTON') el.toggleAttribute('aria-current', el.dataset.panel === title);
+        else el.hidden = el.dataset.panel !== title;
+    });
+    // Phones: the menu is a row you swipe, so bring the picked one into view.
+    const nav = document.querySelector('#ticketWorkspaceContainer .ws-nav');
+    const current = nav?.querySelector('[aria-current]');
+    if (current && nav.scrollWidth > nav.clientWidth) {
+        nav.scrollLeft += current.getBoundingClientRect().left - nav.getBoundingClientRect().left;
+    }
 }
 
 // ============================================================
@@ -2091,26 +2401,6 @@ async function logTime(ticketId) {
     if (error) { console.error('Error logging time:', error); alert(error.code === 'P0001' ? error.message : 'Failed to log time.'); return; }
 
     await openTicketWorkspace(ticketId);
-}
-
-// Sessions aren't deleted (032): the student who logged one can fix its
-// note. The date and times stay as logged; the admin can fix those.
-async function editTimeLogNote(logId) {
-    const log = workspaceLogs.find(l => l.id === logId);
-    const note = await askText({
-        title: 'Edit your note', label: 'What did you do?', value: log.note || '', multiline: true, submit: 'Save Note',
-        hint: `${new Date(log.work_date + 'T00:00:00').toLocaleDateString()} · ${formatTime12h(log.start_time)} to ${formatTime12h(log.end_time)}`
-    });
-    if (note === null) return;
-
-    const { data, error } = await db.from('time_logs').update({ note: note.trim() || null }).eq('id', logId).select('id');
-    if (error || !data?.length) {
-        console.error('Error editing note:', error);
-        alert(error?.code === 'P0001' ? error.message : "Couldn't save the note. Try again.");
-        return;
-    }
-    log.note = note.trim() || null;
-    renderTicketWorkspace();
 }
 
 async function openMyHours() {
@@ -2265,13 +2555,15 @@ async function previewServiceLog(apptId) {
 
 // The school's Word forms render as HTML with docx-preview, one section
 // per page, so they preview and print like the Service Log.
-async function renderDocxPages(blobs, container) {
+async function renderDocxPages(blobs, container, pageClass) {
     container.innerHTML = '';
     for (const blob of blobs) {
         const page = document.createElement('div');
         container.append(page);
         await docx.renderAsync(blob, page, null, { inWrapper: false, ignoreLastRenderedPageBreak: true });
+        if (pageClass) page.querySelectorAll('section.docx').forEach(s => s.classList.add(pageClass));
     }
+    fitFilledValues(container);
     fitPaperPreview();
 }
 
@@ -2291,20 +2583,55 @@ async function previewHoursSheets(apptId, kind) {
 }
 
 // The school's own WBL Hours .docx with each blank's underscores swapped
-// for {{KEY.i:n}} (see scripts/make-hours-template.py). Filling puts the
-// value where the underscores were and pads with non-breaking spaces so the
-// rest of the line stays put; an unfilled blank gets its underscores back.
+// for {{KEY.i:n}} (see scripts/make-hours-template.py). A filled blank keeps
+// all its underscores (as a marked field, see fitFilledValues) so the rest of
+// the line stays put; an unfilled blank just gets its underscores back.
 const HOURS_TEMPLATE = 'forms/wbl-hours-template.docx';
 
 function fillHoursTemplate(xml, values) {
-    const used = {};
+    const blank = {};
+    for (const [, key, , n] of xml.matchAll(/\{\{(\w+)\.(\d+):(\d+)\}\}/g)) blank[key] = (blank[key] || 0) + +n;
     return xml.replace(/\{\{(\w+)\.(\d+):(\d+)\}\}/g, (_, key, i, n) => {
-        const value = values[key];
-        if (!value) return '_'.repeat(n);
-        const room = Math.min(n, Math.max(0, value.length - (used[key] || 0)));
-        used[key] = (used[key] || 0) + room;
-        return (i === '0' ? escapeHtml(value) : '') + ' '.repeat((n - room) * 2);
+        if (!values[key]) return '_'.repeat(n);
+        return i === '0' ? markField(values[key], '_'.repeat(blank[key])) : '';
     });
+}
+
+// A filled value travels through the .docx between invisible markers:
+// ⁠ blank ⁡ value ⁠. fitFilledValues finds them once the form
+// is on screen.
+const markField = (value, blank = '') => `⁠${blank}⁡${escapeHtml(value)}⁠`;
+
+// Keeps every filled value in its place: a value with a blank sits on top
+// of it (the blank keeps its width), one without stays on its line, and the
+// text shrinks until it fits, so nothing after it moves.
+function fitFilledValues(root) {
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    const nodes = [];
+    while (walker.nextNode()) if (walker.currentNode.data.includes('⁠')) nodes.push(walker.currentNode);
+    for (const node of nodes) {
+        const [before, blank, value, after] = node.data.split(/[⁠⁡]/);
+        const box = document.createElement('span');
+        const text = document.createElement('span');
+        text.textContent = value;
+        node.replaceWith(before, box, after);
+        const line = box.closest('p') || box.parentElement;
+        const oneLine = line.offsetHeight;
+        if (blank) {
+            box.textContent = blank;
+            // One piece, its line still showing under the value. (Not
+            // inline-block: Chrome doesn't scale those under the preview's zoom.)
+            box.style.cssText = 'position: relative; white-space: nowrap;';
+            text.style.cssText = 'position: absolute; left: 0; top: 0; white-space: nowrap;';
+        }
+        box.append(text);
+        const fits = () => blank ? text.offsetWidth <= box.offsetWidth : line.offsetHeight <= oneLine;
+        const full = parseFloat(getComputedStyle(text).fontSize);
+        let size = full;
+        // ponytail: 6px is the floor; a value too long even at that size still spills
+        while (!fits() && size > 6) text.style.fontSize = `${size -= .5}px`;
+        if (blank) text.style.top = `${(full - size) * .8}px`; // smaller text drops back onto the line
+    }
 }
 
 // 'creation': one 30-minute session starting when the ticket was created,
@@ -2361,7 +2688,8 @@ async function buildHoursSheets(apptId, kind) {
     const blobs = [];
 
     for (const sheet of sheets) {
-        const values = { DEVICE: `Ticket #${appt.id}`, AM: sheet.classes.has('AM') ? '✔' : '', PM: sheet.classes.has('PM') ? '✔' : '' };
+        // The ticket number only goes on the creation sheet; repair sheets name the device.
+        const values = { DEVICE: kind === 'creation' ? `Ticket #${appt.id}` : appt.make_model || appt.device, AM: sheet.classes.has('AM') ? '✔' : '', PM: sheet.classes.has('PM') ? '✔' : '' };
         // ponytail: the form has 6 name lines; a 7th student on one team is left off
         sheet.names.slice(0, 6).forEach((name, j) => { values[`NAME${j + 1}`] = name; });
         sheet.sessions.forEach((s, j) => {
@@ -2379,8 +2707,16 @@ async function buildHoursSheets(apptId, kind) {
 function printPaperPreview() {
     if (paperShowing === `helpdesk-${helpDeskDue}`) helpDeskDue = null;
     const area = document.getElementById('printArea');
+    const previews = [...document.querySelectorAll('#paperPreviewSheets :is(.print-sheet, section.docx)')];
     area.innerHTML = document.getElementById('paperPreviewSheets').innerHTML;
-    area.querySelectorAll('.print-sheet, section.docx').forEach(page => page.style.zoom = '');
+    // A page longer than letter paper (8.5 x 11in at 96px an inch; on screen
+    // each sheet already includes its margins) prints scaled down to fit
+    // instead of cut off.
+    area.querySelectorAll('.print-sheet, section.docx').forEach((page, i) => {
+        previews[i].style.zoom = '';
+        page.style.zoom = Math.min(1, 816 / previews[i].offsetWidth, 1056 / previews[i].offsetHeight);
+    });
+    fitPaperPreview();
     window.addEventListener('afterprint', () => { area.innerHTML = ''; }, { once: true });
     window.print();
 }
@@ -2408,16 +2744,14 @@ async function previewHelpDesk(apptId) {
         DATE: new Date(appt.created_at).toLocaleDateString()
     };
     const xml = (await zip.file('word/document.xml').async('string'))
-        .replace(/\{\{(\w+)\}\}/g, (_, key) => escapeHtml(values[key] || ''));
+        .replace(/\{\{(\w+)\}\}/g, (_, key) => values[key] ? markField(values[key]) : '');
     zip.file('word/document.xml', xml);
 
     const sheets = openPaperPreview(`Help Desk Ticket · Ticket #${appt.id}`,
         'Print this when the device comes in and have the customer sign both pages.', PRINT_BUTTON);
     paperShowing = `helpdesk-${appt.id}`;
-    await renderDocxPages([await zip.generateAsync({ type: 'blob' })], sheets);
     // Tighter spacing so each page fits one sheet (styles.css, .help-desk).
-    sheets.querySelectorAll('section.docx').forEach(page => page.classList.add('help-desk'));
-    fitPaperPreview();
+    await renderDocxPages([await zip.generateAsync({ type: 'blob' })], sheets, 'help-desk');
 }
 
 function serviceLogHtml(appt, logs, studentNames, techName) {
@@ -2505,7 +2839,7 @@ document.addEventListener('keydown', e => {
 function showView(id) {
     document.querySelectorAll('.staff-view').forEach(v => v.style.display = v.id === id ? 'flex' : 'none');
     document.querySelectorAll('.staff-tab').forEach(t => t.setAttribute('aria-selected', t.dataset.view === id));
-    document.querySelectorAll('.staff-tabs').forEach(t => t.hidden = id === 'ticketWorkspaceModal');
+    document.querySelectorAll('.staff-bar, .greeting').forEach(t => t.hidden = id === 'ticketWorkspaceModal');
 }
 
 // Where each role lands: a tech's tickets, or the admin's Ticket Pool.
@@ -2629,13 +2963,12 @@ function answerAsk(submitted) {
 }
 
 // ============================================================
-// APPEARANCE (staff) — light/dark (Auto follows the device), a color
-// theme and a background, set as data-mode / data-theme / data-bg on
-// <html> for styles.css. A student's look is saved with their name
+// APPEARANCE (staff) — light/dark (Auto follows the device), set as
+// data-mode on <html> for styles.css. A student's look is saved with their name
 // (techs.look, 023), so it follows them; the admin's stays in this
 // browser. The public page only follows the device's light/dark.
 // ============================================================
-const LOOK_DEFAULT = { mode: 'auto', theme: 'navy', bg: 'plain' };
+const LOOK_DEFAULT = { mode: 'auto' };
 const ADMIN_LOOK_KEY = 'btAdminLook';
 
 function adminLook() {
@@ -2650,8 +2983,9 @@ function currentLook() {
 function applyLook(look) {
     const root = document.documentElement.dataset;
     // The defaults leave the attribute off, so the plain CSS applies.
-    for (const [key, value] of Object.entries({ ...LOOK_DEFAULT, ...look })) {
-        if (value === LOOK_DEFAULT[key]) delete root[key]; else root[key] = value;
+    for (const [key, fallback] of Object.entries(LOOK_DEFAULT)) {
+        const value = look?.[key] ?? fallback;
+        if (value === fallback) delete root[key]; else root[key] = value;
     }
 }
 
@@ -2783,6 +3117,17 @@ function stillHere() {
 function onRoleIndicatorClick() {
     if (!STAFF_PAGE) location.href = 'staff.html';
 }
+
+// Name menu (staff page): close it on a pick, a click outside, or Escape.
+document.addEventListener('click', e => {
+    const menu = document.getElementById('accountMenu');
+    if (menu?.open && (!menu.contains(e.target) || e.target.closest('.account-panel button'))) menu.open = false;
+});
+document.addEventListener('keydown', e => {
+    const menu = document.getElementById('accountMenu');
+    if (e.key === 'Escape' && menu?.open) { menu.open = false; menu.querySelector('summary').focus(); }
+});
+
 
 // ============================================================
 // START — waits for DOM so window.supabase is guaranteed loaded

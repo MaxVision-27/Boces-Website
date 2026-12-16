@@ -58,7 +58,7 @@ function fakeDb(tables) {
     return { from, rpc: async () => ({ data: null, error: null }) };
 }
 
-const SAMPLE_PART = 'Power supply for Dell OptiPlex 7080';
+const SAMPLE_PART = 'https://www.amazon.com/Dell-OptiPlex-7080-Power-Supply/dp/B08XYZ1234';
 const SAMPLE_SEND_BACK_NOTE = 'The screen still flickers when the lid is half open. Check the display cable.';
 
 function enterSandbox(role) {
@@ -122,17 +122,18 @@ function enterSandbox(role) {
     window.alert = () => {};
     window.confirm = () => true;
     confirmAction = async () => true;
-    askText = async ({ title, value }) => ({ 'Waiting for part': SAMPLE_PART, 'Send it back': SAMPLE_SEND_BACK_NOTE })[title] ?? value;
+    askText = async ({ title, value }) => ({ 'Waiting for part': SAMPLE_PART, 'Part name': 'Power supply for Dell OptiPlex 7080', 'Send it back': SAMPLE_SEND_BACK_NOTE })[title] ?? value;
     populateAppointmentsModal();
     renderDropOffs();
     return showHomeView(); // the visible section still shows real tickets
 }
 
 const $g = sel => document.querySelector(sel);
-// Folded sections open when the guide points at them.
+// The guide opens the ticket section it points at.
 const wsCard = title => {
+    if (document.querySelector(`#ticketWorkspaceContainer .ws-nav [data-panel="${title}"]`)) showWsPanel(title);
     const card = [...document.querySelectorAll('#ticketWorkspaceContainer .ws-card')]
-        .find(c => c.querySelector('h3')?.textContent === title);
+        .find(c => c.dataset.panel === title);
     if (card?.tagName === 'DETAILS') card.open = true;
     return card;
 };
@@ -168,8 +169,12 @@ function fillNewTicket() {
     Object.entries(example).forEach(([id, value]) => { $g(`#${id}`).value ||= value; });
     $g('#techApptDevice').value = 'Laptop';
     $g('#techApptOwner').value ||= 'personal';
+    $g('#techApptBefore').value ||= 'Dropped it on the floor';
+    $g('#techApptCosmetic').value ||= 'Scuff on the lid';
     onDeviceOwnerChange();
 }
+
+const fillTicketPage = page => () => { fillNewTicket(); showTicketPage(page); };
 
 async function showServiceLogPreview(id) {
     if (!isOpen('paperPreviewModal')) { await ensureWorkspace(id); await previewServiceLog(id); }
@@ -206,30 +211,37 @@ const TECH_STEPS = [
         title: 'A customer walks in',
         text: 'Someone just dropped off a laptop with a cracked screen. Every repair starts with New Ticket.',
         setup: closeAllModals,
-        target: () => $g('#techToolbar [onclick^="openTechTicketModal"]'),
+        target: () => $g('.greeting [onclick^="openTechTicketModal"]'),
         click: true,
     },
     {
-        title: 'Fill in the Help Desk Ticket',
-        text: "The customer's name, a contact number, their class and room, whose device it is (school or personal), and the computer's make, model, and serial tag (usually on a sticker underneath). Only take the password for a personal device, and only if you need it to test. It stays hidden while the customer watches. We filled in an example.",
-        setup: fillNewTicket,
-        target: () => $g('#techTicketModal .form-row'),
+        title: '1. The customer',
+        text: "New Ticket is three short pages. First the customer: their name, a contact number, their email for updates, and their class and room. We filled in an example.",
+        setup: fillTicketPage(0),
+        target: () => $g('#techTicketModal .ticket-page[data-page="0"]'),
     },
     {
-        title: 'Describe the problem',
-        text: 'Write the problem in the customer\'s words.',
-        setup: fillNewTicket,
-        target: () => $g('#techApptIssue'),
+        title: '2. The device',
+        text: "Whose device it is (school or personal), and the computer's make, model, and serial tag (usually on a sticker underneath). Only take the password for a personal device, and only if you need it to test. It stays hidden while the customer watches.",
+        setup: fillTicketPage(1),
+        target: () => $g('#techTicketModal .ticket-page[data-page="1"]'),
+    },
+    {
+        title: "3. What's wrong",
+        text: "Ask what's going wrong, in the customer's words. Then ask when it started, what happened right before (a drop, a spill, an update), and what they tried. Those answers point you to the cause before you open it up. Write down any scratches or dents it already has, so nobody thinks we made them.",
+        setup: fillTicketPage(2),
+        target: () => $g('#techTicketModal .ticket-page[data-page="2"] .form-row'),
     },
     {
         title: 'Who is working with you?',
         text: 'Tick anyone helping on this repair. Everyone ticked gets 30 minutes of Ticket Creation hours.',
+        setup: fillTicketPage(2),
         target: () => $g('#techPartnerPicker'),
     },
     {
         title: 'The whole New Ticket form',
-        text: "That's everything on a new ticket: the customer, their device, the problem, and who's working on it. Next, create it.",
-        setup: fillNewTicket,
+        text: "That's a new ticket: the customer, their device, and what's wrong. The steps at the top go back to a page. Next, create it.",
+        setup: fillTicketPage(2),
         target: () => $g('#techTicketModal .modal-content'),
         section: true,
     },
@@ -312,7 +324,7 @@ const TECH_STEPS = [
     },
     {
         title: 'Log a work session',
-        text: 'Every time you work on it, log the date, when you started and stopped, and what you did. We filled in an example. This fills in the Service Log.',
+        text: 'Every time you work on it, log the date, when you started and stopped, and what you did under Work sessions. We filled in an example. This fills in the Service Log.',
         setup: async () => {
             await ensureWorkspace();
             const id = guideTicketId();
@@ -322,29 +334,29 @@ const TECH_STEPS = [
             $g(`#logEnd-${id}`).value ||= am ? '09:00' : '14:00';
             $g(`#logNote-${id}`).value ||= 'Took off the bezel. The LCD panel is cracked. Next: the customer orders a replacement panel.';
         },
-        target: () => wsCard('Log a work session'),
+        target: () => wsCard('Work sessions'),
     },
     {
         title: 'Save the session',
         text: 'Click Save Session.',
-        target: () => wsCard('Log a work session')?.querySelector('[onclick^="logTime"]'),
+        target: () => wsCard('Work sessions')?.querySelector('[onclick^="logTime"]'),
         click: true,
     },
     {
-        title: 'Work so far',
-        text: "Every session from everyone on the ticket shows here, oldest first. You can edit the note on your own sessions.",
+        title: 'Sessions so far',
+        text: "Every session from everyone on the ticket shows under the form, newest first. Anyone on the ticket can fix a session's date, times or note, or delete it. Your teacher sees what changed.",
         setup: ensureWorkspace,
-        target: () => wsCard('Work so far'),
+        target: () => wsCard('Work sessions')?.querySelector('.session-list-title'),
     },
     {
         title: 'Parts',
-        text: 'If the customer bought a part for this repair, list it here. Leave it blank if it did not need one.',
+        text: 'Paste the link to any part the customer has to buy. The name fills in from the link. QR Code opens a slip the customer can scan or take home. Removed parts stay under Show removed parts.',
         setup: ensureWorkspace,
         target: () => wsCard('Parts'),
     },
     {
         title: 'Need a part?',
-        text: "If the customer has to buy a part, before you start or partway through, press Waiting for part and write which part. Their tracker shows Waiting for part with the part's name. When they bring it in, press Part arrived to keep repairing.",
+        text: "If the customer has to buy a part, before you start or partway through, press Waiting for part and paste the part's link. A QR code to it opens for the customer, and their tracker shows the part with a Buy link. When they bring it in, press Part arrived to keep repairing.",
         setup: async () => { await ensureWorkspace(); await sandboxStatus('in_progress'); },
         target: () => $g('#ticketWorkspaceContainer .ws-next [onclick^="waitForPart"]')
     },
@@ -383,7 +395,7 @@ const TECH_STEPS = [
     },
     {
         title: 'The whole ticket',
-        text: "That's a ticket: the problem and team at the top, the next-step box, and logging your sessions. Work so far, Parts, Paperwork, and Ticket details fold away. Click a name to open it.",
+        text: "That's a ticket: the problem and team at the top, the next-step box, and logging your sessions. The menu on the left opens each part of the ticket: logging, work so far, parts, Paperwork, and ticket details.",
         setup: ensureWorkspace,
         target: () => $g('#ticketWorkspaceModal'),
         section: true,
@@ -397,8 +409,8 @@ const TECH_STEPS = [
     },
     {
         chapter: "Wrapping up",
-        title: 'Tech Tools',
-        text: 'This page is Tech Tools. New Ticket and this guide are at the top; your tickets, drop-offs, and hours are in the tabs below. Log Out is in the top bar.',
+        title: 'Your page',
+        text: 'Your tickets, drop-offs, and hours are in the tabs at the top. New Ticket is the green button under them. This guide, Updates, Light or dark, and Log Out are in the menu under your name, top right.',
         setup: closeAllModals,
         target: () => $g('#techToolbar'),
         section: true,
@@ -445,7 +457,7 @@ const ADMIN_STEPS = [
         title: 'Read what they did',
         text: "Every session from the students on this ticket, with their notes. Read it before you decide.",
         setup: () => ensureWorkspace(CHECK_ID),
-        target: () => wsCard('Work so far'),
+        target: () => wsCard('Work sessions'),
     },
     {
         title: 'Not right yet? Send it back',
@@ -475,7 +487,7 @@ const ADMIN_STEPS = [
     },
     {
         title: 'The whole ticket, from your side',
-        text: "The check-off box sits at the top. Below it, click a name to open that section: the students on it, their work, parts, paperwork, ticket details with the customer's contact, and delete.",
+        text: "The check-off box sits at the top. The menu on the left opens each part: the students on it, their work, parts, paperwork, ticket details with the customer's contact, and delete.",
         setup: () => ensureWorkspace(CHECK_ID),
         target: () => $g('#ticketWorkspaceModal'),
         section: true,
@@ -569,13 +581,13 @@ const ADMIN_STEPS = [
     {
         chapter: "Wrapping up",
         title: "The students' guide",
-        text: 'Techs have their own Workflow Guide under Tech Tools. Pick Present to the class to teach it on the projector.',
+        text: 'Techs have their own Workflow Guide in the menu under their name. Open this menu, pick Workflow Guide, then Present to the class to teach it on the projector.',
         setup: closeAllModals,
-        target: () => $g('#adminPanel [onclick^="openWorkflowGuide"]'),
+        target: () => $g('#accountMenu summary'),
     },
     {
         title: 'The Admin Panel',
-        text: 'This page is the Admin Panel. Update Stats and this guide are at the top; the Ticket Pool, Drop-offs, and Manage Students are tabs. Log Out is in the top bar.',
+        text: 'The Ticket Pool, Drop-offs, and Manage Students are tabs. Update Stats, TV Password, this guide, and Log Out are in the menu under Admin, top right.',
         setup: closeAllModals,
         target: () => $g('#adminPanel'),
         section: true,
