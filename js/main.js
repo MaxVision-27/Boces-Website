@@ -2746,7 +2746,7 @@ function printPaperPreview() {
 
 // The school's Help Desk Ticket with {{KEY}} after each label (see
 // scripts/make-help-desk-template.py). Signatures stay blank for the customer.
-const HELP_DESK_TEMPLATE = 'forms/help-desk-template.docx';
+const HELP_DESK_TEMPLATE = 'forms/help-desk-template.docx?v=2';
 
 async function previewHelpDesk(apptId) {
     const appt = appointments.find(a => a.id === apptId);
