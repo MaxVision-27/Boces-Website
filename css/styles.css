@@ -2435,7 +2435,7 @@ summary:focus-visible {
     background: var(--surface);
     color: var(--ink);
     border: 1px solid var(--border);
-    border-radius: 10px;
+    border-radius: 0;
     box-shadow: 0 8px 24px rgba(0, 0, 0, .18);
     padding: .85rem 1rem 1.1rem 2.6rem;
     animation: toast-in .3s ease-out;
@@ -2451,6 +2451,17 @@ summary:focus-visible {
     white-space: pre-line;
 }
 
+/* Errors: red text with a red ! in front. */
+.toast-error p {
+    color: var(--danger-ink);
+}
+
+.toast-error p::before {
+    content: '!';
+    margin-right: .45rem;
+    font-weight: 800;
+}
+
 .toast-close {
     position: absolute;
     top: .45rem;
@@ -2458,7 +2469,7 @@ summary:focus-visible {
     width: 28px;
     height: 28px;
     border: 0;
-    border-radius: 6px;
+    border-radius: 0;
     background: none;
     color: var(--ink-soft);
     font-size: 1.3rem;

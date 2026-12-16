@@ -1,6 +1,11 @@
 [
   {
     "date": "2026-12-15",
+    "title": "Error messages are red",
+    "text": "Messages that something went wrong show in red with a red ! in front. Other messages, like Saved, stay in plain text. Message boxes have square corners now."
+  },
+  {
+    "date": "2026-12-15",
     "title": "Messages slide in from the side",
     "text": "Messages like \"Login failed\" slide in at the top right instead of covering the page, so you can keep working. A grey bar along the bottom runs down, then the message slides away. Press × to close it sooner. Questions like \"Delete this ticket?\" still wait for your answer."
   },
