@@ -2570,6 +2570,12 @@ async function renderDocxPages(blobs, container, pageClass) {
         container.append(page);
         await docx.renderAsync(blob, page, null, { inWrapper: false, ignoreLastRenderedPageBreak: true });
         if (pageClass) page.querySelectorAll('section.docx').forEach(s => s.classList.add(pageClass));
+        // A header picture placed above the page edge (the Hours sheet's logo)
+        // gets cut off here, though Word shows it whole: move it down onto the page.
+        page.querySelectorAll('section.docx img').forEach(img => {
+            const above = img.closest('section').getBoundingClientRect().top - img.getBoundingClientRect().top + 4; // 4px gap
+            if (above > 0) img.style.top = `calc(${img.style.top || '0px'} + ${above / (img.getBoundingClientRect().height / img.offsetHeight)}px)`;
+        });
     }
     fitFilledValues(container);
     fitPaperPreview();
@@ -2625,12 +2631,14 @@ function fitFilledValues(root) {
         node.replaceWith(before, box, after);
         const line = box.closest('p') || box.parentElement;
         const oneLine = line.offsetHeight;
+        // The preview's own style sets spans in a paragraph to 12pt; take the run's size instead.
+        box.style.fontSize = text.style.fontSize = 'inherit';
         if (blank) {
             box.textContent = blank;
             // One piece, its line still showing under the value. (Not
             // inline-block: Chrome doesn't scale those under the preview's zoom.)
-            box.style.cssText = 'position: relative; white-space: nowrap;';
-            text.style.cssText = 'position: absolute; left: 0; top: 0; white-space: nowrap;';
+            box.style.cssText += 'position: relative; white-space: nowrap;';
+            text.style.cssText += 'position: absolute; left: 0; top: 0; white-space: nowrap; text-indent: 0;'; // the line's first-line indent would push it right
         }
         box.append(text);
         const fits = () => blank ? text.offsetWidth <= box.offsetWidth : line.offsetHeight <= oneLine;
@@ -2692,7 +2700,14 @@ async function buildHoursSheets(apptId, kind) {
     const response = await fetch(HOURS_TEMPLATE);
     if (!response.ok) { alert('Could not load the Hours sheet template.'); return; }
     const zip = await JSZip.loadAsync(await response.arrayBuffer());
-    const xml = await zip.file('word/document.xml').async('string');
+    // The teacher's name and the device line print regular, not bold (labels stay bold).
+    const xml = (await zip.file('word/document.xml').async('string'))
+        .replaceAll('<w:rPr><w:b/><w:bCs/><w:sz w:val="40"/><w:szCs w:val="40"/><w:u w:val="single"/></w:rPr>',
+            '<w:rPr><w:sz w:val="40"/><w:szCs w:val="40"/><w:u w:val="single"/></w:rPr>');
+    // The preview skips text inside a content control, which drops the header's
+    // "Department of Regional Schools..." and leaves the logo out of place: unwrap it.
+    const header = await zip.file('word/header1.xml').async('string');
+    zip.file('word/header1.xml', header.replace(/<w:sdt>.*?<w:sdtContent>|<\/w:sdtContent><\/w:sdt>/gs, ''));
     const blobs = [];
 
     for (const sheet of sheets) {
