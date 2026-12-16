@@ -3190,6 +3190,20 @@ section.docx.help-desk footer p {
     font-weight: 400;
 }
 
+/* Tab icons, GitHub style: a small outline icon before each label */
+.staff-page .staff-tab .tab-icon {
+    width: 16px;
+    height: 16px;
+    margin-right: .5rem;
+    flex-shrink: 0;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    color: var(--ink-soft);
+}
+
 .staff-page .staff-tab:hover {
     color: var(--ink);
     background: color-mix(in srgb, var(--ink-soft) 12%, transparent);
