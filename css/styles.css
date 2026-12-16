@@ -18,6 +18,8 @@
     --link: var(--t-700);
     --warn-ink: #a35a00;
     --danger-ink: #c62828;
+    --am-ink: #9a4a00; /* AM = amber, PM = indigo (class tags) */
+    --pm-ink: #3f3ab8;
     color-scheme: light;
     --gold-500: #ffd700;
     --gold-600: #e0bd00;
@@ -68,6 +70,8 @@
         --link: color-mix(in srgb, var(--t-500) 70%, white);
     --warn-ink: #f6b866;
     --danger-ink: #ff8a80;
+    --am-ink: #ffc266;
+    --pm-ink: #b4b8ff;
         --shadow-sm: 0 2px 10px rgba(0, 0, 0, .35);
         --shadow-md: 0 14px 34px rgba(0, 0, 0, .45);
     --shadow-lg: 0 26px 60px rgba(0, 0, 0, .55);
@@ -91,6 +95,8 @@
     --link: color-mix(in srgb, var(--t-500) 70%, white);
     --warn-ink: #f6b866;
     --danger-ink: #ff8a80;
+    --am-ink: #ffc266;
+    --pm-ink: #b4b8ff;
     --shadow-sm: 0 2px 10px rgba(0, 0, 0, .35);
     --shadow-md: 0 14px 34px rgba(0, 0, 0, .45);
     --shadow-lg: 0 26px 60px rgba(0, 0, 0, .55);
@@ -2503,6 +2509,42 @@ summary:focus-visible {
 
 @media (prefers-reduced-motion: reduce) {
     .toast, .toast.leaving { animation-duration: 1ms; } /* no slide; the bar still runs */
+}
+
+/* AM / PM class tags: amber for the morning class, indigo for the
+   afternoon, everywhere a student's class shows. */
+.class-tag {
+    display: inline-block;
+    padding: .1rem .5rem;
+    border: 1px solid currentColor;
+    border-radius: var(--radius-pill);
+    font-size: .75rem;
+    font-weight: 700;
+    line-height: 1.4;
+    color: var(--ink-soft);
+    white-space: nowrap;
+}
+
+.class-am {
+    color: var(--am-ink);
+    background: color-mix(in srgb, var(--am-ink) 14%, transparent);
+}
+
+.class-pm {
+    color: var(--pm-ink);
+    background: color-mix(in srgb, var(--pm-ink) 14%, transparent);
+}
+
+/* AM / PM filter buttons on "Students on this ticket" */
+.staff-page .btn.class-filter.class-am,
+.staff-page .btn.class-filter.class-am:hover { color: var(--am-ink); border-color: var(--am-ink); background: color-mix(in srgb, var(--am-ink) 10%, transparent); }
+.staff-page .btn.class-filter.class-pm,
+.staff-page .btn.class-filter.class-pm:hover { color: var(--pm-ink); border-color: var(--pm-ink); background: color-mix(in srgb, var(--pm-ink) 10%, transparent); }
+.staff-page .btn.class-filter.class-am[aria-pressed="true"] { background: var(--am-ink); color: var(--surface); }
+.staff-page .btn.class-filter.class-pm[aria-pressed="true"] { background: var(--pm-ink); color: var(--surface); }
+
+.pick-chip[hidden] {
+    display: none;
 }
 
 /* Help Desk Ticket: each page fits one sheet. Nothing is removed and no

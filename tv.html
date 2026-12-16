@@ -257,7 +257,9 @@ function fitColumns() {
 function render(board) {
     lastBoard = board;
     const cls = classNow();
-    document.getElementById('tvClass').textContent = cls.live ? `· ${cls.name} class` : '';
+    const tvClass = document.getElementById('tvClass');
+    tvClass.textContent = cls.live ? `· ${cls.name} class` : '';
+    tvClass.style.color = cls.name === 'AM' ? '#ffc266' : '#b4b8ff'; // AM amber, PM indigo, as on the staff page
     document.getElementById('tvRepaired').textContent = board.repaired;
     document.getElementById('tvBoard').hidden = false;
     document.getElementById('tvSignOut').hidden = false;
