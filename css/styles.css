@@ -3502,6 +3502,24 @@ section.docx.help-desk footer p {
     background: var(--surface-alt);
 }
 
+/* A divider row starts each status's section */
+.class-check .class-divider th {
+    padding: 1.4rem .75rem .45rem;
+    border-bottom: 2px solid var(--ink-faint);
+    color: var(--ink);
+    font-size: .95rem;
+    letter-spacing: .02em;
+    text-transform: uppercase;
+}
+
+.class-check .class-divider:hover {
+    background: none;
+}
+
+.class-check tbody .class-divider {
+    cursor: default;
+}
+
 /* The device opens the ticket; it reads as text until you point at it */
 .class-open {
     padding: 0;

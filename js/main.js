@@ -207,12 +207,17 @@ function openClassCheck() {
     document.getElementById('classCheckContainer').innerHTML = open.length ? `
         <div class="class-check-wrap"><table class="class-check">
             <thead><tr><th>#</th><th>Device</th><th>Students</th><th>Status</th></tr></thead>
-            <tbody>${open.map(a => `<tr onclick="openTicketWorkspace(${a.id})">
-                <td>${a.id}</td>
-                <td><button type="button" class="class-open" onclick="event.stopPropagation(); openTicketWorkspace(${a.id})">${escapeHtml(a.make_model || a.device || 'Ticket')}</button></td>
-                <td><strong>${escapeHtml(names(a)) || '<em>Nobody yet</em>'}</strong></td>
-                <td>${status(a.status)}</td>
-            </tr>`).join('')}</tbody>
+            ${order.filter(s => open.some(a => a.status === s)).map(s => {
+                const group = open.filter(a => a.status === s);
+                // One section per status, with a divider row naming it.
+                return `<tbody><tr class="class-divider"><th colspan="4" scope="colgroup">${trackStatusMeta[s].staffLabel || trackStatusMeta[s].label} (${group.length})</th></tr>
+                ${group.map(a => `<tr onclick="openTicketWorkspace(${a.id})">
+                    <td>${a.id}</td>
+                    <td><button type="button" class="class-open" onclick="event.stopPropagation(); openTicketWorkspace(${a.id})">${escapeHtml(a.make_model || a.device || 'Ticket')}</button></td>
+                    <td><strong>${escapeHtml(names(a)) || '<em>Nobody yet</em>'}</strong></td>
+                    <td>${status(a.status)}</td>
+                </tr>`).join('')}</tbody>`;
+            }).join('')}
         </table></div>` : '<p class="ws-hint">No open tickets.</p>';
     showView('classCheckView');
 }
@@ -268,8 +273,8 @@ function populateManageStudentsModal() {
         <div class="form-group" style="border-bottom: 1px solid var(--border); padding-bottom: 1.25rem; margin-bottom: 1.25rem;">
             <h3 style="margin-bottom:.5rem;">Add a student account</h3>
             <div class="ws-fields">
-                <label>Short name <input type="text" id="newStudentName" placeholder="Example: Alex K." autocomplete="off"></label>
-                <label>Full name (for paperwork) <input type="text" id="newStudentFullName" placeholder="Example: Alex Kim" autocomplete="off"></label>
+                <label>Full name <input type="text" id="newStudentFullName" placeholder="Example: Alex Kim" autocomplete="off"
+                    oninput="document.getElementById('newStudentShort').textContent = this.value.trim() ? \`Shows on tickets as \${shortName(this.value)}\` : ''"></label>
                 <label>Class
                     <select id="newStudentSession">
                         <option value="PM">PM class</option>
@@ -279,6 +284,7 @@ function populateManageStudentsModal() {
                 <label>School email <input type="email" id="newStudentEmail" placeholder="name@nasboces.org" autocomplete="off"></label>
                 <label>Password <input type="text" id="newStudentPassword" placeholder="At least 8 characters" autocomplete="off" onkeydown="if(event.key==='Enter'){addStudent();}"></label>
             </div>
+            <p class="ws-hint" id="newStudentShort" aria-live="polite"></p>
             <button class="btn btn-primary" onclick="addStudent()">Create Account</button>
             <p class="ws-hint" style="margin-top:.5rem;">Give the student their email and password. Only you can change the password later (Set login).</p>
         </div>
@@ -451,14 +457,21 @@ async function renameStudent(techId) {
 
 // One step: the student and their login (033). The email and password are
 // checked first so a half-made account isn't left behind.
+// First name and the first letter of the last name: "Jan Manzanares
+// Melendez" shows as "Jan M." Paperwork prints the full name.
+const shortName = full => {
+    const [first, last] = full.trim().split(/\s+/);
+    return last ? `${first} ${last[0].toUpperCase()}.` : first;
+};
+
 async function addStudent() {
     const field = id => document.getElementById(id);
-    const name = field('newStudentName').value.trim();
-    const full_name = field('newStudentFullName').value.trim() || null;
+    const full_name = field('newStudentFullName').value.trim().replace(/\s+/g, ' ');
+    const name = shortName(full_name);
     const email = field('newStudentEmail').value.trim().toLowerCase();
     const password = field('newStudentPassword').value;
 
-    if (!name) { alert('Enter the student\'s name.'); return; }
+    if (!full_name.includes(' ')) { alert('Enter the student\'s full name, first and last.'); return; }
     if (!/^[a-z0-9._%+-]+@nasboces\.org$/.test(email)) { alert('The email must end in @nasboces.org.'); return; }
     if (techs.some(t => t.email === email)) { alert('Another student already uses that email.'); return; }
     if (password.length < 8) { alert('The password needs at least 8 characters.'); return; }
@@ -474,7 +487,8 @@ async function addStudent() {
         alert(`${name} was added, but the login didn't save. Press Set login on their card to try again.`);
     } else {
         data.email = email;
-        ['newStudentName', 'newStudentFullName', 'newStudentEmail', 'newStudentPassword'].forEach(id => field(id).value = '');
+        ['newStudentFullName', 'newStudentEmail', 'newStudentPassword'].forEach(id => field(id).value = '');
+        field('newStudentShort').textContent = '';
         alert(`Account created. ${name} signs in with ${email} and the password you set.`, 'info');
     }
     await loadStudentLogins();
