@@ -1,6 +1,11 @@
 [
   {
     "date": "2026-12-15",
+    "title": "New Ticket step 4",
+    "text": "New Ticket has a fourth step, Techs, with the Receiving Tech and who you're working with. Create Ticket is on that step."
+  },
+  {
+    "date": "2026-12-15",
     "title": "Tab icons",
     "text": "Each tab at the top of the staff page has a small icon next to its name, so you can find the one you need at a glance."
   },
