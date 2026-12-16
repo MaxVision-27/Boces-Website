@@ -153,7 +153,7 @@ async function login() {
 
     // Tickets, students and hours only come back once the token is set.
     await loadData();
-    if (!student) alert('Login successful!');
+    if (!student) alert('Login successful!', 'info');
 }
 
 async function logout() {
@@ -365,7 +365,7 @@ async function setStudentLogin(techId) {
     tech.email = email;
     await loadStudentLogins();
     populateManageStudentsModal();
-    alert(`Saved. ${tech.name} signs in with ${email}${password ? ' and the new password' : ''}.`);
+    alert(`Saved. ${tech.name} signs in with ${email}${password ? ' and the new password' : ''}.`, 'info');
 }
 
 // Admin: add a missed session or fix one (039 marks it "Edited by
@@ -475,7 +475,7 @@ async function addStudent() {
     } else {
         data.email = email;
         ['newStudentName', 'newStudentFullName', 'newStudentEmail', 'newStudentPassword'].forEach(id => field(id).value = '');
-        alert(`Account created. ${name} signs in with ${email} and the password you set.`);
+        alert(`Account created. ${name} signs in with ${email} and the password you set.`, 'info');
     }
     await loadStudentLogins();
     populateManageStudentsModal();
@@ -1292,7 +1292,7 @@ async function markCompleted(apptId) {
     await syncStats();
     populateAppointmentsModal();
     renderTicketWorkspace();
-    alert('Repair marked as completed!');
+    alert('Repair marked as completed!', 'info');
 }
 
 // One grade per ticket, the same for everyone on it (045). The admin
@@ -1363,7 +1363,7 @@ async function permanentlyDeleteAppointment(apptId) {
     if (!await confirmAction('Permanently delete this ticket? This cannot be undone.', 'Delete Forever')) return;
 
     const { data, error } = await db.from('repair_requests').delete().eq('id', apptId).select('id');
-    if (error?.code === '23503') { alert('Students logged work on this ticket, so it stays in Deleted to keep their hours.'); return; }
+    if (error?.code === '23503') { alert('Students logged work on this ticket, so it stays in Deleted to keep their hours.', 'info'); return; }
     if (error || !data?.length) { console.error('Error permanently deleting:', error); alert("Couldn't delete the ticket. Try again."); return; }
 
     deletedAppointments = deletedAppointments.filter(a => a.id !== apptId);
@@ -1383,7 +1383,7 @@ async function setTvPassword() {
     const { data: result, error } = await db.rpc('admin_set_tv_password', { p_password: password });
     const problems = { not_admin: 'Only the admin can change the TV password.', short_password: 'The TV password needs at least 8 characters.' };
     if (error || result !== 'ok') { console.error('Error setting TV password:', error); alert(problems[result] || "Couldn't save the TV password. Try again."); return; }
-    alert('TV password saved. The TV is signed out: sign it back in with the new password.');
+    alert('TV password saved. The TV is signed out: sign it back in with the new password.', 'info');
 }
 
 // ============================================================
@@ -1423,7 +1423,7 @@ async function updateStats() {
     totalRepairs = total;
 
     closeModal('updateStatsModal');
-    alert('Statistics updated!');
+    alert('Statistics updated!', 'info');
 }
 
 // ============================================================
@@ -1538,7 +1538,7 @@ async function submitReview() {
 
     closeModal('reviewModal');
     renderReviews();
-    alert('Thank you for your feedback!');
+    alert('Thank you for your feedback!', 'info');
 }
 
 async function renderReviews() {
@@ -2677,7 +2677,7 @@ async function buildHoursSheets(apptId, kind) {
             .order('work_date')
             .order('start_time');
         if (error) { console.error('Error loading time logs:', error); alert('Could not load the time logged on this ticket.'); return; }
-        if (!logs.length) { alert('No time has been logged on this ticket yet.'); return; }
+        if (!logs.length) { alert('No time has been logged on this ticket yet.', 'info'); return; }
 
         const byTeam = new Map();
         for (const l of logs) {
@@ -2944,8 +2944,10 @@ function showNotice(message, { ok = 'OK', cancel = false } = {}) {
 // The grey bar along its bottom runs down (longer messages get longer; it
 // pauses while the mouse is on the note), then the note slides back out;
 // the × closes it sooner. A message already showing isn't added again.
+// Notes are errors (red, with a red !) unless called alert(message, 'info'),
+// so a new failure message is red without anyone remembering to mark it.
 const noticePending = new Set();
-window.alert = message => {
+window.alert = (message, kind = 'error') => {
     message = String(message);
     if (noticePending.has(message)) return;
     noticePending.add(message);
@@ -2955,7 +2957,7 @@ window.alert = message => {
         stack.setAttribute('aria-live', 'polite');
         document.body.append(stack);
     }
-    const toast = Object.assign(document.createElement('div'), { className: 'toast' });
+    const toast = Object.assign(document.createElement('div'), { className: `toast toast-${kind}` });
     toast.setAttribute('role', 'status');
     toast.innerHTML = '<button type="button" class="toast-close" aria-label="Close">×</button><p></p><span class="toast-bar"></span>';
     toast.querySelector('p').textContent = message;
