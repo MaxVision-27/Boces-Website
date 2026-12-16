@@ -80,6 +80,11 @@ async function loadStats() {
 // Paperwork prints the full name (047); the screen uses the short one.
 const fullName = id => { const t = techs.find(t => t.id === id); return t?.full_name || t?.name || ''; };
 
+// A student's class as a colored tag: AM amber, PM indigo (styles.css).
+const classTag = session => session
+    ? `<span class="class-tag class-${session.toLowerCase()}">${session}</span>`
+    : '<span class="class-tag">No class</span>';
+
 async function loadTechs() {
     const { data, error } = await db.from('techs').select('*').order('name', { ascending: true });
     if (error) { console.error('Error loading techs:', error); return; }
@@ -256,7 +261,7 @@ function populateManageStudentsModal() {
         const waiting = tickets.filter(a => a.status === 'review').length;
         return `
         <div class="folder-card" style="cursor:default;">
-            <span class="folder-top"><strong>${escapeHtml(t.name)} <span class="forum-type">${t.session || 'No class'}</span></strong> <span class="folder-meta">${studentHours(t.id).toFixed(2)} hr logged</span></span>
+            <span class="folder-top"><strong>${escapeHtml(t.name)} ${classTag(t.session)}</strong> <span class="folder-meta">${studentHours(t.id).toFixed(2)} hr logged</span></span>
             <span class="ws-hint" style="margin:0;">${active} active ticket${active === 1 ? '' : 's'}${waiting ? ` · <strong style="color:#6f42c1;">${waiting} waiting for your check-off</strong>` : ''}</span>
             <span class="ws-hint" style="margin:0;">${loginStatus(t)}</span>
             <div class="ws-actions" style="margin-top:0.4rem;">
@@ -628,6 +633,14 @@ function openTechTicketModal() {
             ${escapeHtml(t.name)}
         </label>`).join('') : '<span style="color: var(--ink-faint); font-size:0.85rem;">No other students added yet</span>';
     openModal('techTicketModal');
+}
+
+// The AM / PM buttons on "Students on this ticket": show only that class's
+// students; press it again to show everyone. Hidden students keep their tick.
+function filterPickClass(button, cls) {
+    const on = button.getAttribute('aria-pressed') !== 'true';
+    button.parentElement.querySelectorAll('.class-filter').forEach(b => b.setAttribute('aria-pressed', String(on && b === button)));
+    button.closest('.ws-card').querySelectorAll('.pick-chip').forEach(chip => chip.hidden = on && chip.dataset.class !== cls);
 }
 
 // Short, easy-to-write-down code (no 0/O/1/I to avoid mix-ups) so a
@@ -1828,7 +1841,7 @@ function updateRoleDisplay() {
         adminPanel.style.display = 'block';
         techToolbar.style.display = 'none';
     } else if (currentRole === 'tech') {
-        indicator.textContent = `${currentSession ? currentSession + ' ' : ''}Tech${currentTechName ? `: ${currentTechName}` : ''}`;
+        indicator.innerHTML = `${currentSession ? classTag(currentSession) + ' ' : ''}Tech${currentTechName ? `: ${escapeHtml(currentTechName)}` : ''}`;
         indicator.classList.remove('hidden');
         adminPanel.style.display = 'none';
         techToolbar.style.display = 'block';
@@ -2226,11 +2239,12 @@ function renderTicketWorkspace() {
                 : `Tick the ${currentSession} students working on it. Untick anyone who is done with it, even whoever started it. Their logged hours stay on the ticket.`}</p>
             <div class="ws-actions" style="margin-bottom:1rem;">
                 ${pickable.length ? pickable.map(t => `
-                    <label class="pick-chip"><input type="checkbox" class="assign-tech-${appt.id}" value="${t.id}" ${(appt.assigned_tech_ids || []).includes(t.id) ? 'checked' : ''}> ${escapeHtml(t.name)}</label>`).join('')
+                    <label class="pick-chip" data-class="${t.session || ''}"><input type="checkbox" class="assign-tech-${appt.id}" value="${t.id}" ${(appt.assigned_tech_ids || []).includes(t.id) ? 'checked' : ''}> ${escapeHtml(t.name)}${isAdmin ? ` ${classTag(t.session)}` : ''}</label>`).join('')
                     : '<span class="ws-hint">No students added yet. Add them under Manage Students.</span>'}
             </div>
             <button class="btn btn-primary" id="saveStudents-${appt.id}" onclick="updateTicketAssignment(${appt.id})">Save Students</button>`,
-            { count: team.length ? `${team.length} on it` : 'Nobody yet', open: isAdmin && appt.status === 'pending' }) : ''}
+            { count: team.length ? `${team.length} on it` : 'Nobody yet', open: isAdmin && appt.status === 'pending',
+              action: isAdmin ? ['AM', 'PM'].map(c => `<button type="button" class="btn btn-outline btn-sm class-filter class-${c.toLowerCase()}" aria-pressed="false" onclick="filterPickClass(this, '${c}')">${c}</button>`).join(' ') : '' }) : ''}
 
         ${section('Work sessions', `${!isAdmin && !isDone(appt.status) ? `
             <p class="ws-hint">Log every time you work on the device. It goes on the Service Log and the Hours sheet.</p>

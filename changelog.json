@@ -1,6 +1,17 @@
 [
   {
     "date": "2026-12-15",
+    "title": "AM and PM have colors",
+    "text": "AM shows in amber and PM in indigo, next to your name at the top and on the classroom TV."
+  },
+  {
+    "date": "2026-12-15",
+    "title": "Find students by class",
+    "text": "Manage Students and Students on this ticket show each student's class in its color (AM amber, PM indigo). The AM and PM buttons on Students on this ticket show only that class; press again to show everyone. Ticks on hidden students stay.",
+    "admin": true
+  },
+  {
+    "date": "2026-12-15",
     "title": "Class Check by status",
     "text": "Class Check splits the open tickets into sections by status, with a divider and a count at the top of each section.",
     "admin": true
