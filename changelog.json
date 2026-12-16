@@ -1,13 +1,25 @@
 [
   {
     "date": "2026-12-15",
-    "title": "Grades for finished repairs",
-    "text": "When a repair is picked up, the teacher can give it one grade (0 to 100) and a note. Only the teacher and the students on that ticket can see it. Tickets that still need a grade show first in the Ticket Pool."
+    "title": "Grade finished repairs",
+    "text": "When you mark a repair Picked up, give it one grade (0 to 100) and a note. Everyone on the ticket gets the same grade. Tickets that still need a grade show first in the Ticket Pool, and Home tells you how many.",
+    "admin": true
+  },
+  {
+    "date": "2026-12-15",
+    "title": "Your grade",
+    "text": "When a repair you worked on is picked up, your teacher grades it. Open the ticket to see your grade and the note. Only you and the others on the ticket can see it."
   },
   {
     "date": "2026-12-15",
     "title": "One place for work sessions",
-    "text": "Log a session and see past sessions in the same Work sessions box. Anyone on the ticket can change a session's date, times or note, or delete it. The teacher sees every change."
+    "text": "Log a session and see past sessions in the same Work sessions box. Anyone on the ticket can change a session's date, times or note, or delete it."
+  },
+  {
+    "date": "2026-12-15",
+    "title": "See every session change",
+    "text": "When a student changes or deletes a work session, the ticket shows an Edited tag with what it said before. Deleted sessions are listed under Deleted sessions.",
+    "admin": true
   },
   {
     "date": "2026-12-15",
@@ -23,6 +35,12 @@
     "date": "2026-12-15",
     "title": "Small i buttons explain things",
     "text": "Hover the i next to Status, Waiting for part, Work sessions, Parts and Paperwork for a one-line explanation. Service Log and Hours sheets are also in the Work sessions header now."
+  },
+  {
+    "date": "2026-12-15",
+    "title": "Delete ticket is red",
+    "text": "Delete ticket is red now, so it's harder to press by mistake.",
+    "admin": true
   },
   {
     "date": "2026-12-15",
@@ -47,7 +65,13 @@
   {
     "date": "2026-11-19",
     "title": "Pick the date for your hours",
-    "text": "When you log a work session, pick the day you did the work first. Forgot to log a day? Pick that date. Sessions saved on a later day show \"Logged later\" for your teacher."
+    "text": "When you log a work session, pick the day you did the work first. Forgot to log a day? Pick that date."
+  },
+  {
+    "date": "2026-11-19",
+    "title": "Logged later",
+    "text": "Sessions a student saves on a later day than the work show \"Logged later\".",
+    "admin": true
   },
   {
     "date": "2026-11-19",
