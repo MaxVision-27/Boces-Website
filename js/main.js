@@ -77,6 +77,9 @@ async function loadStats() {
     }
 }
 
+// Paperwork prints the full name (047); the screen uses the short one.
+const fullName = id => { const t = techs.find(t => t.id === id); return t?.full_name || t?.name || ''; };
+
 async function loadTechs() {
     const { data, error } = await db.from('techs').select('*').order('name', { ascending: true });
     if (error) { console.error('Error loading techs:', error); return; }
@@ -265,7 +268,8 @@ function populateManageStudentsModal() {
         <div class="form-group" style="border-bottom: 1px solid var(--border); padding-bottom: 1.25rem; margin-bottom: 1.25rem;">
             <h3 style="margin-bottom:.5rem;">Add a student account</h3>
             <div class="ws-fields">
-                <label>Name <input type="text" id="newStudentName" placeholder="Example: Alex K." autocomplete="off"></label>
+                <label>Short name <input type="text" id="newStudentName" placeholder="Example: Alex K." autocomplete="off"></label>
+                <label>Full name (for paperwork) <input type="text" id="newStudentFullName" placeholder="Example: Alex Kim" autocomplete="off"></label>
                 <label>Class
                     <select id="newStudentSession">
                         <option value="PM">PM class</option>
@@ -429,13 +433,17 @@ const afterHoursChange = () => document.getElementById('ticketWorkspaceModal').s
 
 async function renameStudent(techId) {
     const tech = techs.find(t => t.id === techId);
-    const name = (await askText({ title: 'Rename student', label: 'New name', value: tech.name }))?.trim();
-    if (!name || name === tech.name) return;
+    const name = (await askText({ title: 'Rename student', label: 'Short name', hint: 'Shown on screen and in Working with. Example: Alex K.', value: tech.name, submit: 'Next' }))?.trim();
+    if (!name) return;
+    const full = await askText({ title: 'Rename student', label: 'Full name', hint: 'Printed on the Hours sheets, Help Desk Ticket and Service Log.', value: tech.full_name || '' });
+    if (full === null) return;
+    const full_name = full.trim() || null;
+    if (name === tech.name && full_name === (tech.full_name || null)) return;
 
-    const { error } = await db.from('techs').update({ name }).eq('id', techId);
+    const { error } = await db.from('techs').update({ name, full_name }).eq('id', techId);
     if (error) { console.error('Error renaming student:', error); alert('Failed to rename student.'); return; }
 
-    tech.name = name;
+    Object.assign(tech, { name, full_name });
     techs.sort((a, b) => a.name.localeCompare(b.name));
     if (currentTechId === techId) { currentTechName = name; updateRoleDisplay(); }
     populateManageStudentsModal();
@@ -446,6 +454,7 @@ async function renameStudent(techId) {
 async function addStudent() {
     const field = id => document.getElementById(id);
     const name = field('newStudentName').value.trim();
+    const full_name = field('newStudentFullName').value.trim() || null;
     const email = field('newStudentEmail').value.trim().toLowerCase();
     const password = field('newStudentPassword').value;
 
@@ -454,7 +463,7 @@ async function addStudent() {
     if (techs.some(t => t.email === email)) { alert('Another student already uses that email.'); return; }
     if (password.length < 8) { alert('The password needs at least 8 characters.'); return; }
 
-    const { data, error } = await db.from('techs').insert({ name, session: field('newStudentSession').value }).select().single();
+    const { data, error } = await db.from('techs').insert({ name, full_name, session: field('newStudentSession').value }).select().single();
     if (error) { console.error('Error adding student:', error); alert('Failed to add student.'); return; }
     techs.push(data);
     techs.sort((a, b) => a.name.localeCompare(b.name));
@@ -465,7 +474,7 @@ async function addStudent() {
         alert(`${name} was added, but the login didn't save. Press Set login on their card to try again.`);
     } else {
         data.email = email;
-        ['newStudentName', 'newStudentEmail', 'newStudentPassword'].forEach(id => field(id).value = '');
+        ['newStudentName', 'newStudentFullName', 'newStudentEmail', 'newStudentPassword'].forEach(id => field(id).value = '');
         alert(`Account created. ${name} signs in with ${email} and the password you set.`);
     }
     await loadStudentLogins();
@@ -2544,12 +2553,11 @@ async function previewServiceLog(apptId) {
         .order('start_time');
     if (error) { console.error('Error loading time logs:', error); alert('Could not load the time logged on this ticket.'); return; }
 
-    const techName = id => techs.find(t => t.id === id)?.name || '';
-    const studentNames = (appt.assigned_tech_ids || []).map(techName).filter(Boolean);
+    const studentNames = (appt.assigned_tech_ids || []).map(fullName).filter(Boolean);
     const sheets = openPaperPreview(`Service Log · Ticket #${appt.id}`,
         'Each work session with a note fills a dated row. Write the date completed and accessories by hand.',
         PRINT_BUTTON);
-    sheets.innerHTML = serviceLogHtml(appt, logs, studentNames, techName);
+    sheets.innerHTML = serviceLogHtml(appt, logs, studentNames, fullName);
     fitPaperPreview();
 }
 
@@ -2640,7 +2648,7 @@ function fitFilledValues(root) {
 // handoff to other students starts new sheets (see 013_hours_teams.sql).
 async function buildHoursSheets(apptId, kind) {
     const appt = appointments.find(a => a.id === apptId);
-    const teamNames = ids => (ids || []).map(id => techs.find(t => t.id === id)?.name).filter(Boolean);
+    const teamNames = ids => (ids || []).map(fullName).filter(Boolean);
     const teamSessions = ids => new Set((ids || []).map(id => techs.find(t => t.id === id)?.session || 'PM'));
     let teams;
 
@@ -2740,7 +2748,7 @@ async function previewHelpDesk(apptId) {
         SERIAL: appt.serial_tag,
         PASSWORD: appt.computer_password,
         PROBLEM: (appt.issue || '').replace(/\s+/g, ' '),
-        TECH: appt.created_by,
+        TECH: techs.find(t => t.name === appt.created_by)?.full_name || appt.created_by,
         DATE: new Date(appt.created_at).toLocaleDateString()
     };
     const xml = (await zip.file('word/document.xml').async('string'))
