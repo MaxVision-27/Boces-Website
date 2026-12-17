@@ -1121,7 +1121,8 @@ async function startProgress(apptId) {
     renderTicketWorkspace();
 }
 
-// PARTS (044) — each part the customer buys is a link and a name. The
+// PARTS (044) — each part the customer buys is a link and a name (049:
+// or just a name, when there's no link to give). The
 // name comes from the page (the part-name function); when a store blocks
 // that, it's guessed from the link and the student checks it. Anyone on
 // the ticket can add, rename, remove or bring back a part; removing only
@@ -1166,12 +1167,15 @@ async function fillPartName(apptId) {
 }
 
 // Adds the part (or finds it, if that link is already on the ticket).
+// url null = a part with no link.
 async function addPart(apptId, url, name) {
-    url = cleanPartLink(url);
-    if (!isLink(url)) { alert('Paste the full link to the part, starting with https://'); return null; }
+    if (url !== null) {
+        url = cleanPartLink(url);
+        if (!isLink(url)) { alert('Paste the full link to the part, starting with https://, or tick No link.'); return null; }
+        const same = activeParts().find(p => p.url === url);
+        if (same) return same;
+    }
     if (!name.trim()) { alert('Type the part name.'); return null; }
-    const same = activeParts().find(p => p.url === url);
-    if (same) return same;
     const { data, error } = await db.from('ticket_parts')
         .insert({ ticket_id: apptId, url, name: name.trim(), added_by: currentTechId || null }).select('*');
     if (error || !data?.length) { console.error('Error adding part:', error); alert("Couldn't add the part. Try again."); return null; }
@@ -1180,7 +1184,8 @@ async function addPart(apptId, url, name) {
 }
 
 async function addPartFromForm(apptId) {
-    const part = await addPart(apptId, document.getElementById(`partLink-${apptId}`).value, document.getElementById(`partName-${apptId}`).value);
+    const noLink = document.getElementById(`partNoLink-${apptId}`).checked;
+    const part = await addPart(apptId, noLink ? null : document.getElementById(`partLink-${apptId}`).value, document.getElementById(`partName-${apptId}`).value);
     if (part && await savePartNames(apptId)) renderTicketWorkspace();
 }
 
@@ -1217,17 +1222,16 @@ const restorePart = partId => changePart(partId, { removed_at: null, removed_by:
 // slip opens so the customer knows exactly what to buy (020, 044).
 async function waitForPart(apptId) {
     const link = await askText({
-        title: 'Waiting for part', label: "Paste the link to the part", hint: 'The customer gets a QR code to this page, and sees it on their tracker.',
+        title: 'Waiting for part', label: "Paste the link to the part", hint: "The customer gets a QR code to this page, and sees it on their tracker. No link? Leave it blank and just name the part.",
         value: activeParts().at(-1)?.url || '', placeholder: 'https://www.amazon.com/...', submit: 'Next'
     });
     if (link === null) return;
-    if (!isLink(link.trim())) { alert('Paste the full link to the part, starting with https://'); return; }
-    const url = cleanPartLink(link);
-    const known = activeParts().find(p => p.url === url);
-    const name = known?.name || await askText({
-        title: 'Part name', label: 'Check the part name', hint: 'We filled it in from the link. Fix it if it looks wrong.',
-        value: await lookUpPartName(link), submit: 'Mark Waiting'
-    });
+    const url = link.trim() ? cleanPartLink(link) : null;
+    if (url && !isLink(url)) { alert('Paste the full link to the part, starting with https://, or leave it blank.'); return; }
+    const known = url && activeParts().find(p => p.url === url);
+    const name = known?.name || await askText(url
+        ? { title: 'Part name', label: 'Check the part name', hint: 'We filled it in from the link. Fix it if it looks wrong.', value: await lookUpPartName(link), submit: 'Mark Waiting' }
+        : { title: 'Part name', label: 'Name the part', placeholder: 'Dell Latitude 5420 battery', submit: 'Mark Waiting' });
     if (name === null) return;
     const part = await addPart(apptId, url, name);
     if (!part) return;
@@ -1238,7 +1242,7 @@ async function waitForPart(apptId) {
     Object.assign(appt, update);
     populateAppointmentsModal();
     renderTicketWorkspace();
-    previewPartSlip(part.id);
+    if (part.url) previewPartSlip(part.id);
 }
 
 // A half page for the customer: the part, its link and a QR code to it.
@@ -2184,14 +2188,14 @@ function renderTicketWorkspace() {
     const partRow = (p, canEdit) => `
         <div class="session${p.removed_at ? ' session-deleted' : ''}">
             <div class="session-top">
-                <strong><a href="${isLink(p.url) ? escapeHtml(p.url) : '#'}" target="_blank" rel="noopener noreferrer">${escapeHtml(p.name)}</a></strong>
+                <strong>${isLink(p.url) ? `<a href="${escapeHtml(p.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(p.name)}</a>` : escapeHtml(p.name)}</strong>
                 <span class="ws-actions">${p.removed_at
                     ? (canEdit ? `<button class="btn btn-outline btn-chip" onclick="restorePart(${p.id})">Bring back</button>` : '')
-                    : `<button class="btn btn-primary btn-chip" onclick="previewPartSlip(${p.id})">QR Code</button>${canEdit ? `
+                    : `${p.url ? `<button class="btn btn-primary btn-chip" onclick="previewPartSlip(${p.id})">QR Code</button>` : ''}${canEdit ? `
                        <button class="btn btn-outline btn-chip" onclick="renamePart(${p.id})">Rename</button>
                        <button class="btn btn-outline btn-chip" onclick="removePart(${p.id})">Remove</button>` : ''}`}</span>
             </div>
-            <p class="session-change">Added by ${escapeHtml(p.added_by ? techName(p.added_by) : 'the teacher')} on ${new Date(p.created_at).toLocaleDateString()} · ${escapeHtml(new URL(p.url).hostname.replace(/^www\./, ''))}${p.removed_at ? `. Removed by ${escapeHtml(p.removed_by ? techName(p.removed_by) : 'the teacher')} on ${new Date(p.removed_at).toLocaleDateString()}` : ''}</p>
+            <p class="session-change">Added by ${escapeHtml(p.added_by ? techName(p.added_by) : 'the teacher')} on ${new Date(p.created_at).toLocaleDateString()} · ${p.url ? escapeHtml(new URL(p.url).hostname.replace(/^www\./, '')) : 'No link'}${p.removed_at ? `. Removed by ${escapeHtml(p.removed_by ? techName(p.removed_by) : 'the teacher')} on ${new Date(p.removed_at).toLocaleDateString()}` : ''}</p>
         </div>`;
     const sessions = (workspaceLogs.length ? [...workspaceLogs].reverse().map(l => `
         <div class="session">
@@ -2265,7 +2269,8 @@ function renderTicketWorkspace() {
                 <button class="btn btn-outline btn-sm" onclick="previewHoursSheets(${appt.id}, 'repair')">Hours: Repair Work</button>`, count: `${workspaceLogs.length} session${workspaceLogs.length === 1 ? '' : 's'} · ${workspaceLogs.reduce((sum, l) => sum + hoursBetween(l.start_time, l.end_time), 0).toFixed(2)} hr` })}
 
         ${section('Parts', `${canEditSessions ? `
-            <p class="ws-hint">Paste the link to the part the customer has to buy. The name fills in from the link: check it. Then open the QR code so the customer knows exactly what to buy.</p>
+            <p class="ws-hint">Paste the link to the part the customer has to buy. The name fills in from the link: check it. Then open the QR code so the customer knows exactly what to buy. No link? Tick No link and just type the name.</p>
+            <label class="pick-chip"><input type="checkbox" id="partNoLink-${appt.id}" onchange="document.getElementById('partLink-${appt.id}').disabled = this.checked"> No link</label>
             <div class="ws-fields">
                 <label>Part link <input type="url" id="partLink-${appt.id}" placeholder="https://www.amazon.com/..." oninput="fillPartName(${appt.id})"></label>
                 <label>Part name <input type="text" id="partName-${appt.id}" maxlength="300" placeholder="Type the part name"></label>
