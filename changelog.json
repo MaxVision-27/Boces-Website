@@ -5,6 +5,11 @@
     "text": "When you add a part and there's no link to give, tick No link and just type the part's name."
   },
   {
+    "date": "2026-12-16",
+    "title": "No limit on open tickets",
+    "text": "You can create as many tickets as you need. The old limit of 20 open repairs is gone, so New Ticket no longer fails when the shop is busy."
+  },
+  {
     "date": "2026-12-15",
     "title": "Help Desk Ticket looks the same everywhere",
     "text": "The Help Desk Ticket is now a picture of the school's form with the ticket's details written on its lines, so it looks and prints the same on every computer."
